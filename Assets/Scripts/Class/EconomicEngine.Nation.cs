@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 public partial class EconomicEngine
 {
-    private const int GDP_HISTORY_WEEKS = 4;
+    internal const int GdpHistoryWeeks = 4;
 
     /// <summary>
     /// 국가의 주간 GDP를 계산합니다.
@@ -35,7 +35,7 @@ public partial class EconomicEngine
             nation.GDP = CalculateGDP(nation);
 
             nation.GDPHistory.Enqueue(nation.GDP);
-            if (nation.GDPHistory.Count > GDP_HISTORY_WEEKS)
+            if (nation.GDPHistory.Count > GdpHistoryWeeks)
                 nation.GDPHistory.Dequeue();
 
             long sum = 0L;

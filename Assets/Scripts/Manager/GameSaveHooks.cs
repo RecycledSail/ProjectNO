@@ -49,7 +49,7 @@ public partial class GovernmentBudget
             IndustrySubsidy = GameSaveState.AmountMap(data.subsidies)
         };
         _ = Policy.Total;
-        GameSaveState.Require(Policy.IndustrySubsidy.Values.All(v => v >= 0) && data.priceHistory.Count <= 4 &&
+        GameSaveState.Require(Policy.IndustrySubsidy.Values.All(v => v >= 0) && data.priceHistory.Count <= PRICE_HISTORY_WEEKS &&
             GameSaveState.Finite(data.inflation) && GameSaveState.Finite(data.priceIndex) &&
             data.priceHistory.All(v => GameSaveState.Finite(v)), "Invalid budget history.");
         InflationRate = data.inflation;

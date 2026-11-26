@@ -45,10 +45,10 @@ public sealed class GameSaveState
 
     public static void ValidateHeader(SaveDataFormat data)
     {
-        Require(data != null && data.format == "ProjectNO" && data.version == CurrentVersion, "Unsupported save format.");
+        Require(data != null && data.format == FormatId && data.version == CurrentVersion, "Unsupported save format.");
         _ = new DateTime(data.year, data.month, data.day);
         Require(data.dayOfWeek >= 0 && data.dayOfWeek < 7 && data.employmentWeek >= 0 &&
-            (data.speed == 1 || data.speed == 2 || data.speed == 4 || data.speed == 8), "Invalid simulation clock.");
+            GameManager.IsSupportedGameSpeed(data.speed), "Invalid simulation clock.");
         Require(data.nations != null && data.nations.Count > 0 && data.provinces != null && data.provinces.Count > 0 &&
             data.accounts != null && data.ledgers != null && data.users != null && data.users.Count > 0 &&
             data.diplomacies != null && data.battles != null && data.activeRegiments != null, "Incomplete save.");
@@ -56,23 +56,11 @@ public sealed class GameSaveState
 
     public static SaveDataFormat Capture(GameManager game, BattleManager battleManager)
     {
-        var result = new SaveDataFormat
-        {
-            format = "ProjectNO", version = CurrentVersion,
-            year = game.year, month = game.month, day = game.day, dayOfWeek = game.dayoftheWeek,
-            employmentWeek = game.EmploymentWeek, speed = game.SavedSpeed, paused = game.paused,
-            playerId = game.player.id, nextRegimentId = Regiment.global_id,
-            users = game.users.Select(u => new UserData { id = u.id, nation = u.nation.name }).ToList(),
-            activeRegiments = battleManager.SaveRegiments.Select(r => r.id).ToList(),
-            battles = battleManager.SaveBattles.Select(b => new BattleData
-            {
-                province = b.battleArea.name, attackers = b.attackRegiments.Select(r => r.id).ToList(),
-                defenders = b.defenseRegiments.Select(r => r.id).ToList(), winProbability = b.winProbability
-            }).ToList()
-        };
+        var result = CaptureSession(game, battleManager);
         var savedAccounts = new Dictionary<string, MoneyAccount>();
         var savedLedgers = new HashSet<MoneyLedger>();
-        void Account(MoneyAccount account)
+
+        void CaptureAccount(MoneyAccount account)
         {
             if (account == null) return;
             if (savedAccounts.TryGetValue(account.Id, out var previous))
@@ -83,7 +71,7 @@ public sealed class GameSaveState
             savedAccounts.Add(account.Id, account);
             result.accounts.Add(new AccountData { id = account.Id, balance = account.Balance, ledger = account.Ledger?.CurrencyId });
         }
-        void Ledger(MoneyLedger ledger, string nation, string province)
+        void CaptureLedger(MoneyLedger ledger, string nation, string province)
         {
             if (ledger == null || !savedLedgers.Add(ledger)) return;
             Require(ledger.Audit(out _), "Cannot save an unbalanced ledger: " + ledger.CurrencyId);
@@ -97,68 +85,25 @@ public sealed class GameSaveState
                     sources = t.SourceIds.ToList(), destinations = t.DestinationIds.ToList()
                 }).ToList()
             });
-            foreach (var account in ledger.SaveAccounts) Account(account);
-            Account(ledger.TreasuryAccount);
+            foreach (var account in ledger.SaveAccounts) CaptureAccount(account);
+            CaptureAccount(ledger.TreasuryAccount);
         }
         foreach (var nation in game.nations.Values)
         {
             Require(nation.Ledger != null, "Nation economy is not initialized.");
-            Ledger(nation.Ledger, nation.name, null);
-            Account(nation.Account);
-            var n = new NationData
-            {
-                id = nation.id, name = nation.name, capital = nation.capital?.name, color = nation.color,
-                provinces = nation.provinces.Select(p => p.name).ToList(),
-                research = nation.doneResearches.Select(r => r.name).ToList(),
-                buffs = nation.buffs.Select(p => new BuffData { kind = p.Key, value = p.Value }).ToList(),
-                gdp = nation.GDP, gdpAverage = nation.GDPAverage, researchFund = nation.researchFund,
-                gdpHistory = nation.GDPHistory.ToList(), budget = nation.governmentBudget.CaptureBudget(),
-                market = CaptureMarket(nation.market.Products),
-                regiments = nation.regiments.Select(r => new RegimentData
-                {
-                    id = r.id, name = r.name, location = r.location.name, state = r.state,
-                    squads = r.units.Values.Select(s => new SquadData
-                    { type = s.unitType.name, capacity = s.capacity, population = s.population }).ToList()
-                }).ToList(),
-                mandates = nation.ConstructionMandates.Select(m => m.CaptureMandate()).ToList()
-            };
-            foreach (var mandate in nation.ConstructionMandates) Account(mandate.EscrowAccount);
-            result.nations.Add(n);
+            CaptureLedger(nation.Ledger, nation.name, null);
+            CaptureAccount(nation.Account);
+            result.nations.Add(CaptureNation(nation));
+            foreach (var mandate in nation.ConstructionMandates) CaptureAccount(mandate.EscrowAccount);
         }
         foreach (var province in game.provinces.Values)
         {
             Require(province.Employment != null && province.ActiveLedger != null, "Province economy is not initialized.");
-            Ledger(province.LocalLedger, null, province.name);
-            Account(province.LocalTreasuryAccount);
-            foreach (var pop in province.provinceEthnicPops) Account(pop.Account);
-            foreach (var building in province.buildings.Values) Account(building.Account);
-            result.provinces.Add(new ProvinceData
-            {
-                id = province.id, name = province.name, nation = province.nation?.name, topography = province.topo,
-                ledger = province.ActiveLedger.CurrencyId, localLedger = province.LocalLedger?.CurrencyId,
-                localTreasury = province.LocalTreasuryAccount?.Id,
-                road = province.road, desolation = province.desolation, connected = province.isConnectedToCapital,
-                pops = province.provinceEthnicPops.Select(p => new PopData
-                {
-                    species = p.ethnicGroup.species.name, culture = p.ethnicGroup.culture.name,
-                    dividend = p.dividend, livingStandard = p.livingStandard,
-                    ages = Enum.GetValues(typeof(AgeGroupType)).Cast<AgeGroupType>()
-                        .Select(type => p.ageGroups.Single(a => a.type == type).agepopulation).ToList()
-                }).ToList(),
-                buildings = province.buildings.Values.Select(b => new BuildingData
-                {
-                    type = b.buildingType.name, owner = b.Owner?.InvestmentAccount.Id,
-                    level = b.level, previousGain = b.previousGain, manhoursLeft = b.manhoursLeft,
-                    inputInventory = b.CaptureInputInventory(),
-                    slots = b is ConstructionCompanyBuilding company ? company.CaptureSlots() : new List<CompanySlotData>()
-                }).ToList(),
-                specialBuildings = province.specialBuildings.Values.Select(b => new SpecialBuildingData
-                { type = b.buildingType.name, level = b.level, workers = b.currentWorkers, manhoursLeft = b.manhoursLeft }).ToList(),
-                market = CaptureMarket(province.market.Products), lastPaidWeek = province.Employment.LastPaidWeek,
-                employmentError = province.Employment.LastError, employment = province.Employment.CaptureEmployment(),
-                neighbors = ADJACENT_PROVINCES.TryGetValue(province.name, out var adjacent)
-                    ? adjacent.Select(p => p.name).ToList() : new List<string>()
-            });
+            CaptureLedger(province.LocalLedger, null, province.name);
+            CaptureAccount(province.LocalTreasuryAccount);
+            foreach (var pop in province.provinceEthnicPops) CaptureAccount(pop.Account);
+            foreach (var building in province.buildings.Values) CaptureAccount(building.Account);
+            result.provinces.Add(CaptureProvince(province));
         }
         result.diplomacies = game.nations.Values.SelectMany(n => n.allies.Values.Concat(n.enemies.Values))
             .Distinct().Where(d => d.isActive).Select(d => new DiplomacyData
@@ -166,6 +111,67 @@ public sealed class GameSaveState
         ValidateHeader(result);
         return result;
     }
+
+    private static SaveDataFormat CaptureSession(GameManager game, BattleManager battleManager) => new()
+    {
+        format = FormatId, version = CurrentVersion,
+        year = game.year, month = game.month, day = game.day, dayOfWeek = game.dayoftheWeek,
+        employmentWeek = game.EmploymentWeek, speed = game.SavedSpeed, paused = game.paused,
+        playerId = game.player.id, nextRegimentId = Regiment.global_id,
+        users = game.users.Select(u => new UserData { id = u.id, nation = u.nation.name }).ToList(),
+        activeRegiments = battleManager.SaveRegiments.Select(r => r.id).ToList(),
+        battles = battleManager.SaveBattles.Select(b => new BattleData
+        {
+            province = b.battleArea.name, attackers = b.attackRegiments.Select(r => r.id).ToList(),
+            defenders = b.defenseRegiments.Select(r => r.id).ToList(), winProbability = b.winProbability
+        }).ToList()
+    };
+
+    private static NationData CaptureNation(Nation nation) => new()
+    {
+        id = nation.id, name = nation.name, capital = nation.capital?.name, color = nation.color,
+        provinces = nation.provinces.Select(p => p.name).ToList(),
+        research = nation.doneResearches.Select(r => r.name).ToList(),
+        buffs = nation.buffs.Select(p => new BuffData { kind = p.Key, value = p.Value }).ToList(),
+        gdp = nation.GDP, gdpAverage = nation.GDPAverage, researchFund = nation.researchFund,
+        gdpHistory = nation.GDPHistory.ToList(), budget = nation.governmentBudget.CaptureBudget(),
+        market = CaptureMarket(nation.market.Products),
+        regiments = nation.regiments.Select(r => new RegimentData
+        {
+            id = r.id, name = r.name, location = r.location.name, state = r.state,
+            squads = r.units.Values.Select(s => new SquadData
+            { type = s.unitType.name, capacity = s.capacity, population = s.population }).ToList()
+        }).ToList(),
+        mandates = nation.ConstructionMandates.Select(m => m.CaptureMandate()).ToList()
+    };
+
+    private static ProvinceData CaptureProvince(Province province) => new()
+    {
+        id = province.id, name = province.name, nation = province.nation?.name, topography = province.topo,
+        ledger = province.ActiveLedger.CurrencyId, localLedger = province.LocalLedger?.CurrencyId,
+        localTreasury = province.LocalTreasuryAccount?.Id,
+        road = province.road, desolation = province.desolation, connected = province.isConnectedToCapital,
+        pops = province.provinceEthnicPops.Select(p => new PopData
+        {
+            species = p.ethnicGroup.species.name, culture = p.ethnicGroup.culture.name,
+            dividend = p.dividend, livingStandard = p.livingStandard,
+            ages = Enum.GetValues(typeof(AgeGroupType)).Cast<AgeGroupType>()
+                .Select(type => p.ageGroups.Single(a => a.type == type).agepopulation).ToList()
+        }).ToList(),
+        buildings = province.buildings.Values.Select(b => new BuildingData
+        {
+            type = b.buildingType.name, owner = b.Owner?.InvestmentAccount.Id,
+            level = b.level, previousGain = b.previousGain, manhoursLeft = b.manhoursLeft,
+            inputInventory = b.CaptureInputInventory(),
+            slots = b is ConstructionCompanyBuilding company ? company.CaptureSlots() : new List<CompanySlotData>()
+        }).ToList(),
+        specialBuildings = province.specialBuildings.Values.Select(b => new SpecialBuildingData
+        { type = b.buildingType.name, level = b.level, workers = b.currentWorkers, manhoursLeft = b.manhoursLeft }).ToList(),
+        market = CaptureMarket(province.market.Products), lastPaidWeek = province.Employment.LastPaidWeek,
+        employmentError = province.Employment.LastError, employment = province.Employment.CaptureEmployment(),
+        neighbors = ADJACENT_PROVINCES.TryGetValue(province.name, out var adjacent)
+            ? adjacent.Select(p => p.name).ToList() : new List<string>()
+    };
 
     private static List<ProductData> CaptureMarket(Dictionary<string, ProductState> products) => products.Values.Select(p =>
         new ProductData
@@ -179,7 +185,7 @@ public sealed class GameSaveState
     public static GameSaveState Restore(SaveDataFormat data)
     {
         ValidateHeader(data);
-        ValidateTask10NestedCollections(data);
+        ValidateMarketsAndBuildingInventories(data);
         var state = new GameSaveState { data = data };
         state.BuildActors();
         state.BuildEconomy();
@@ -191,7 +197,7 @@ public sealed class GameSaveState
         return state;
     }
 
-    private static void ValidateTask10NestedCollections(SaveDataFormat data)
+    private static void ValidateMarketsAndBuildingInventories(SaveDataFormat data)
     {
         foreach (NationData nation in data.nations)
         {
@@ -216,14 +222,30 @@ public sealed class GameSaveState
 
     private void BuildActors()
     {
-        var accountData = data.accounts.ToDictionary(a => a.id);
-        void Bind(MoneyAccount account)
+        var savedAccounts = data.accounts.ToDictionary(account => account.id);
+        BuildNations(savedAccounts);
+        BuildProvinces(savedAccounts);
+        Require(provinces.Count == PROVINCES.Count && nations.Count == NATIONS.Count, "Save world does not match the current scenario.");
+
+        foreach (var account in data.accounts)
         {
-            var saved = accountData[account.Id];
-            Require(saved.balance >= 0, "Negative account balance.");
-            account.ApplyDelta(checked(saved.balance - account.Balance));
-            accounts.Add(account.Id, account);
+            Require(!string.IsNullOrWhiteSpace(account.id) && account.balance >= 0, "Invalid account.");
+            if (!accounts.ContainsKey(account.id)) accounts.Add(account.id, new MoneyAccount(account.id, account.balance));
         }
+
+        LinkProvinces();
+    }
+
+    private void BindAccount(MoneyAccount account, Dictionary<string, AccountData> savedAccounts)
+    {
+        var saved = savedAccounts[account.Id];
+        Require(saved.balance >= 0, "Negative account balance.");
+        account.ApplyDelta(checked(saved.balance - account.Balance));
+        accounts.Add(account.Id, account);
+    }
+
+    private void BuildNations(Dictionary<string, AccountData> savedAccounts)
+    {
         foreach (var n in data.nations)
         {
             Require(NATIONS.ContainsKey(n.name), "Unknown nation: " + n.name);
@@ -233,13 +255,17 @@ public sealed class GameSaveState
                 buffs = n.buffs.ToDictionary(b => b.kind, b => b.value),
                 GDP = n.gdp, GDPAverage = n.gdpAverage, researchFund = n.researchFund
             };
-            Require(n.gdp >= 0 && n.gdpAverage >= 0 && n.researchFund >= 0 && n.gdpHistory.Count <= 4 &&
+            Require(n.gdp >= 0 && n.gdpAverage >= 0 && n.researchFund >= 0 && n.gdpHistory.Count <= EconomicEngine.GdpHistoryWeeks &&
                 n.gdpHistory.All(v => v >= 0) && n.buffs.All(b => Finite(b.value)), "Invalid national statistics.");
             foreach (long value in n.gdpHistory) nation.GDPHistory.Enqueue(value);
             nations.Add(n.name, nation);
-            Bind(nation.Account);
+            BindAccount(nation.Account, savedAccounts);
             investors.Add(nation.Account.Id, nation);
         }
+    }
+
+    private void BuildProvinces(Dictionary<string, AccountData> savedAccounts)
+    {
         foreach (var p in data.provinces)
         {
             Require(PROVINCES.ContainsKey(p.name) && Enum.IsDefined(typeof(Topography), p.topography) &&
@@ -249,29 +275,7 @@ public sealed class GameSaveState
             province.SetDesolation(p.desolation);
             provinces.Add(p.name, province);
             if (!string.IsNullOrEmpty(p.nation)) Require(nations[p.nation].AddProvinces(province), "Duplicate province ownership.");
-            foreach (var pop in p.pops)
-            {
-                Require(pop.ages.Count == 4 && pop.ages.All(a => a >= 0) && Finite(pop.livingStandard) && pop.livingStandard > 0,
-                    "Invalid population.");
-                var key = (SPECIES_SPEC[pop.species], CULTURE[pop.culture]);
-                EthnicGroup group;
-                if (province.nation != null)
-                {
-                    if (!province.nation.ethnicGroups.TryGetValue(key, out group))
-                        province.nation.ethnicGroups.Add(key, group = new EthnicGroup(key.Item1, key.Item2));
-                }
-                else group = new EthnicGroup(key.Item1, key.Item2);
-                var population = new ProvinceEthnicPop(province, group, new List<int> { 0, 0, 0, 0 }, 0, pop.livingStandard)
-                {
-                    dividend = pop.dividend,
-                    ageGroups = pop.ages.Select((count, index) => new ProvinceEthnicPop.AgeGroup((AgeGroupType)index, count)).ToList(),
-                    population = pop.ages.Sum()
-                };
-                province.provinceEthnicPops.Add(population);
-                group.provincePops.Add(population);
-                Bind(population.Account);
-                investors.Add(population.Account.Id, population);
-            }
+            foreach (var pop in p.pops) RestorePopulation(province, pop, savedAccounts);
             province.InitializePopulation();
             foreach (var b in p.buildings)
             {
@@ -283,7 +287,7 @@ public sealed class GameSaveState
                 RestoreInputInventory(building, b.inputInventory);
                 province.buildings.Add(type, building);
                 buildings.Add(building.Account.Id, building);
-                Bind(building.Account);
+                BindAccount(building.Account, savedAccounts);
             }
             foreach (var b in p.specialBuildings)
             {
@@ -293,12 +297,34 @@ public sealed class GameSaveState
                 { level = b.level, currentWorkers = b.workers, manhoursLeft = b.manhoursLeft });
             }
         }
-        Require(provinces.Count == PROVINCES.Count && nations.Count == NATIONS.Count, "Save world does not match the current scenario.");
-        foreach (var a in data.accounts)
+    }
+
+    private void RestorePopulation(Province province, PopData pop, Dictionary<string, AccountData> savedAccounts)
+    {
+        Require(pop.ages.Count == 4 && pop.ages.All(a => a >= 0) && Finite(pop.livingStandard) && pop.livingStandard > 0,
+            "Invalid population.");
+        var key = (SPECIES_SPEC[pop.species], CULTURE[pop.culture]);
+        EthnicGroup group;
+        if (province.nation != null)
         {
-            Require(!string.IsNullOrWhiteSpace(a.id) && a.balance >= 0, "Invalid account.");
-            if (!accounts.ContainsKey(a.id)) accounts.Add(a.id, new MoneyAccount(a.id, a.balance));
+            if (!province.nation.ethnicGroups.TryGetValue(key, out group))
+                province.nation.ethnicGroups.Add(key, group = new EthnicGroup(key.Item1, key.Item2));
         }
+        else group = new EthnicGroup(key.Item1, key.Item2);
+        var population = new ProvinceEthnicPop(province, group, new List<int> { 0, 0, 0, 0 }, 0, pop.livingStandard)
+        {
+            dividend = pop.dividend,
+            ageGroups = pop.ages.Select((count, index) => new ProvinceEthnicPop.AgeGroup((AgeGroupType)index, count)).ToList(),
+            population = pop.ages.Sum()
+        };
+        province.provinceEthnicPops.Add(population);
+        group.provincePops.Add(population);
+        BindAccount(population.Account, savedAccounts);
+        investors.Add(population.Account.Id, population);
+    }
+
+    private void LinkProvinces()
+    {
         foreach (var n in data.nations)
         {
             var nation = nations[n.name];

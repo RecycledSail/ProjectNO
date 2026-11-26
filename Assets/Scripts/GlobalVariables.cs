@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using System.IO;
 using System;
 
 /// <summary>
@@ -693,29 +692,7 @@ public static class GlobalVariables
     /// 모든 세이브 파일명을 가져오는 메서드
     /// </summary>
     /// <returns></returns>
-    public static List<string> GetAllJsonFileNames()
-    {
-        List<string> jsonFileNames = new List<string>();
-        string path = Application.persistentDataPath;
-
-        if (Directory.Exists(path))
-        {
-            string[] fileList = Directory.GetFiles(path, "*.json");
-            foreach (string filePath in fileList)
-            {
-                string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(filePath);
-                jsonFileNames.Add(fileNameWithoutExtension);
-                //Debug.Log(fileNameWithoutExtension);
-            }
-
-        }
-        else
-        {
-            Debug.LogWarning("Persistent data path does not exist: " + path);
-        }
-
-        return jsonFileNames;
-    }
+    public static List<string> GetAllJsonFileNames() => SaveManager.ListSaveNames();
 
     /// <summary>
     /// JSON에서 불러 올 포맷을 저장하는 클래스

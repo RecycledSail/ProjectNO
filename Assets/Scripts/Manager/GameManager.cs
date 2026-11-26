@@ -63,8 +63,18 @@ public partial class GameManager : MonoBehaviour
     public int dayoftheWeek = 0;
 
     // 게임에서 하루가 진행되는 실제 시간 간격(초 단위)
-    private int timeSpeed = 1;
-    private float dayInterval = 1.0f;
+    private const int DefaultGameSpeed = 1;
+    private static readonly (KeyCode Key, int Speed)[] GameSpeedBindings =
+    {
+        (KeyCode.Alpha1, DefaultGameSpeed),
+        (KeyCode.Alpha2, 2),
+        (KeyCode.Alpha3, 4),
+        (KeyCode.Alpha4, 8)
+    };
+    private int timeSpeed = DefaultGameSpeed;
+    private float dayInterval = 1f / DefaultGameSpeed;
+
+    internal static bool IsSupportedGameSpeed(int speed) => GameSpeedBindings.Any(binding => binding.Speed == speed);
 
     /// <summary>
     /// 국가별 도로 연결 정보 캐시 (Nation → ConnectedProvinces Set)
@@ -151,21 +161,10 @@ public partial class GameManager : MonoBehaviour
         {
             TogglePause();
         }
-        if (Input.GetKeyDown(KeyCode.Alpha1))
+        foreach (var binding in GameSpeedBindings)
         {
-            SetGameSpeed(1);
-        }
-        if (Input.GetKeyDown(KeyCode.Alpha2))
-        {
-            SetGameSpeed(2);
-        }
-        if (Input.GetKeyDown(KeyCode.Alpha3))
-        {
-            SetGameSpeed(4);
-        }
-        if (Input.GetKeyDown(KeyCode.Alpha4))
-        {
-            SetGameSpeed(8);
+            if (Input.GetKeyDown(binding.Key))
+                SetGameSpeed(binding.Speed);
         }
     }
 

@@ -7,6 +7,8 @@ using UnityEngine;
 public static class SaveManager
 {
     public const int CurrentVersion = 2;
+    internal const string FormatId = "ProjectNO";
+    private const string SaveExtension = ".json";
     public static string LastError { get; private set; }
 
     public readonly struct SaveSummary
@@ -30,7 +32,21 @@ public static class SaveManager
             name.Contains("/") || name.Contains("\\") || name.EndsWith(".") ||
             name == "." || name == "..")
             throw new ArgumentException("저장 이름에 사용할 수 없는 문자가 있습니다.");
-        return Path.Combine(Application.persistentDataPath, name + ".json");
+        return Path.Combine(Application.persistentDataPath, name + SaveExtension);
+    }
+
+    internal static List<string> ListSaveNames()
+    {
+        string directory = Application.persistentDataPath;
+        if (!Directory.Exists(directory))
+        {
+            Debug.LogWarning("Persistent data path does not exist: " + directory);
+            return new List<string>();
+        }
+
+        return Directory.EnumerateFiles(directory, "*" + SaveExtension)
+            .Select(Path.GetFileNameWithoutExtension)
+            .ToList();
     }
 
     // Preserve the void entry points for existing UnityEvent/Inspector bindings.
@@ -155,11 +171,20 @@ public static class SaveManager
         string path = GetSavePath(name);
         if (!File.Exists(path)) throw new FileNotFoundException("저장 파일을 찾을 수 없습니다.", path);
         var data = JsonUtility.FromJson<SaveDataFormat>(File.ReadAllText(path));
-        if (data == null || data.format != "ProjectNO")
+        if (data == null || data.format != FormatId)
             throw new InvalidDataException("이전 저장 형식에는 경제·건설 상태가 없어 복원할 수 없습니다. 새 게임에서 저장해 주세요.");
-        if (data.version == 1) MigrateVersion1To2(data);
-        if (data.version != CurrentVersion)
-            throw new InvalidDataException($"지원하지 않는 저장 버전입니다: {data.version}");
+
+        while (data.version != CurrentVersion)
+        {
+            switch (data.version)
+            {
+                case 1:
+                    MigrateVersion1To2(data);
+                    break;
+                default:
+                    throw new InvalidDataException($"지원하지 않는 저장 버전입니다: {data.version}");
+            }
+        }
         GameSaveState.ValidateHeader(data);
         return data;
     }
@@ -195,7 +220,7 @@ public static class SaveManager
                 building.inputInventory ??= new List<AmountData>();
             }
         }
-        data.version = CurrentVersion;
+        data.version = 2;
     }
 
     private static bool Fail(string operation, Exception exception)
