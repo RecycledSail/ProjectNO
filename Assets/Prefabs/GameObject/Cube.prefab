@@ -199,10 +199,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitPop: {fileID: 3919131770136960748}
   statusImage: {fileID: 7945424611378058104}
-  testPop: 4000
-  testName: TestRegiment
-  testAttackPerUnit: 5
-  testDefensePerUnit: 2
 --- !u!1 &6557496727851012499
 GameObject:
   m_ObjectHideFlags: 0

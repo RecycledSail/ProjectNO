@@ -9,12 +9,12 @@
 - `Assets/Scripts/UI/MarketUI.cs`
 - `Assets/Scripts/UI/FinanceUI.cs`
 - `Assets/Scripts/UI/ProvinceDetailUI.cs`
-- `Assets/Scripts/UI/Army/ArmyUI.cs`
-- `Assets/Scripts/UI/Army/RegimentDetailUI.cs`
-- `Assets/Scripts/UI/Building/BuildUI.cs`
-- `Assets/Scripts/UI/Building/BuildProvinceUI.cs`
+- `Assets/Scripts/UI/ArmyUI.cs`
+- `Assets/Scripts/UI/RegimentDetailUI.cs`
+- `Assets/Scripts/UI/BuildUI.cs`
+- `Assets/Scripts/UI/BuildProvinceUI.cs`
 - `Assets/Scripts/UI/SaveUI.cs`
-- `Assets/Scripts/UI/Research/ResearchUI.cs`
+- `Assets/Scripts/UI/ResearchUI.cs`
 
 관련 문서:
 
@@ -34,6 +34,8 @@
 - [[EconomicEngine]]: 경제/시장 갱신 결과가 UI에 반영되는 상위 흐름
 
 ## 1. 현재 구조
+
+씬에 직접 붙는 화면 스크립트와 실행 중 추가되는 UI 스크립트는 `Assets/Scripts/UI/`에 있다. `PlayScene`에서 사용하는 프리팹의 컴포넌트는 `Army/`, `Building/`, `Province/`, `Nation/`, `Save/` 하위 폴더에 있다. `ProductButtonUI`는 지역 상품 프리팹과 재정 화면에서 함께 사용한다.
 
 `PlayScene`의 UI는 하나의 `Canvas` 아래에 크게 네 그룹으로 나뉜다.
 
@@ -120,6 +122,8 @@ PopupUI
 - 여러 화면을 가진 UI는 `subUIs` 리스트와 `ChangeSubUI(int index)`로 하위 패널을 전환한다.
 
 ### ArmyUI
+
+지도 위 연대 마커의 `RegimentUI`는 `BattleManager`가 연결한 연대의 병력 수를 표시한다. `WarTestScene`에서는 두 마커에 붙은 `WarTestRegimentSetup`이 테스트 연대를 만들어 연결한다.
 
 [[Nation]]이 보유한 [[Regiment]] 목록을 보여주는 군대 목록 팝업이다.
 
