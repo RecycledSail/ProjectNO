@@ -2,16 +2,16 @@ using System;
 using UnityEngine;
 
 
-//¹öÇÁ Á¾·ù enum
+//ë²„í”„ ì¢…ë¥˜ enum
 public enum BuffKind
 {
     FOOD_PRODUCE_PER_UP,
 };
 
 /// <summary>
-/// Buff Å¬·¡½º
-/// ¹öÇÁ ID, ÀÌ¸§, Àû¿ëµÇ´Â ¹öÇÁ, ¹öÇÁÀÇ °­µµ¸¦ Á¤ÀÇ 
-/// ¹öÇÁÀÇ °­µµ´Â BuffKind¸¶´Ù Á¤ÀÇ°¡ ´Ù¸§
+/// Buff í´ë˜ìŠ¤
+/// ë²„í”„ ID, ì´ë¦„, ì ìš©ë˜ëŠ” ë²„í”„, ë²„í”„ì˜ ê°•ë„ë¥¼ ì •ì˜
+/// ë²„í”„ì˜ ê°•ë„ëŠ” BuffKindë§ˆë‹¤ ì •ì˜ê°€ ë‹¤ë¦„
 /// </summary>
 public class Buff
 {

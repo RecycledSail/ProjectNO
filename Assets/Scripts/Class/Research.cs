@@ -1,31 +1,31 @@
 using System.Collections.Generic;
 
-// ¿¬±¸ ³ëµå¸¦ Á¤ÀÇÇÏ´Â Å¬·¡½º
+// ì—°êµ¬ ë…¸ë“œë¥¼ ì •ì˜í•˜ëŠ” í´ë˜ìŠ¤
 public class ResearchNode
 {
-    //¿¬±¸ ³ëµåÀÇ °íÀ¯ id
+    //ì—°êµ¬ ë…¸ë“œì˜ ê³ ìœ  id
     public int id { get; set; }
 
-    //¿¬±¸ ³ëµåÀÇ ÀÌ¸§
+    //ì—°êµ¬ ë…¸ë“œì˜ ì´ë¦„
     public string name { get; }
 
-    //ÇÊ¿äÇÑ ¿¬±¸ ¼öÄ¡
+    //í•„ìš”í•œ ì—°êµ¬ ìˆ˜ì¹˜
     public double requiredPoint { get; }
 
-    //¿¬±¸ ¿Ï·á½Ã º¸À¯ÇÏ´Â ¹öÇÁµé
+    //ì—°êµ¬ ì™„ë£Œì‹œ ë³´ìœ í•˜ëŠ” ë²„í”„ë“¤
     public List<Buff> buffs { get; }
 
-    //ÀÌ ¿¬±¸³ëµå¸¦ ÁøÇàÇÏ´Âµ¥ ÇÊ¿äÇÑ ÀÌÀü ¿¬±¸³ëµåµé
+    //ì´ ì—°êµ¬ë…¸ë“œë¥¼ ì§„í–‰í•˜ëŠ”ë° í•„ìš”í•œ ì´ì „ ì—°êµ¬ë…¸ë“œë“¤
     private List<ResearchNode> prev;
 
-    //ÀÌ ¿¬±¸³ëµå°¡ ÇÊ¿äÇÑ ´ÙÀ½ ¿¬±¸³ëµåµé
+    //ì´ ì—°êµ¬ë…¸ë“œê°€ í•„ìš”í•œ ë‹¤ìŒ ì—°êµ¬ë…¸ë“œë“¤
     private List<ResearchNode> next;
 
     /// <summary>
-    /// ResearchNode »ı¼ºÀÚ
+    /// ResearchNode ìƒì„±ì
     /// </summary>
-    /// <param name="id">ResearchNodeÀÇ °íÀ¯ ID</param>
-    /// <param name="name">ResearchNodeÀÇ ÀÌ¸§</param>
+    /// <param name="id">ResearchNodeì˜ ê³ ìœ  ID</param>
+    /// <param name="name">ResearchNodeì˜ ì´ë¦„</param>
     public ResearchNode(int id, string name, double requiredPoint, List<Buff> buffs)
     {
         this.id = id;

@@ -1,6 +1,6 @@
 /// <summary>
-/// À¯Àú Å¬·¡½º
-/// À¯Àú ID, ±¹°¡¸¦ Á¤ÀÇ
+/// ìœ ì € í´ë˜ìŠ¤
+/// ìœ ì € ID, êµ­ê°€ë¥¼ ì •ì˜
 /// </summary>
 public class User
 {
@@ -8,10 +8,10 @@ public class User
     public Nation nation { get; set; }
 
     /// <summary>
-    /// À¯Àú »ı¼ºÀÚ
+    /// ìœ ì € ìƒì„±ì
     /// </summary>
-    /// <param name="id">À¯ÀúÀÇ ID</param>
-    /// <param name="nation">À¯Àú°¡ ¼ÓÇÑ ±¹°¡</param>
+    /// <param name="id">ìœ ì €ì˜ ID</param>
+    /// <param name="nation">ìœ ì €ê°€ ì†í•œ êµ­ê°€</param>
     public User(int id, Nation nation)
     {
         this.id = id;
@@ -19,9 +19,9 @@ public class User
     }
 
     /// <summary>
-    /// À¯Àú°¡ ¼ÓÇÑ ±¹°¡ÀÇ Àç»ê ¹İÈ¯
+    /// ìœ ì €ê°€ ì†í•œ êµ­ê°€ì˜ ì¬ì‚° ë°˜í™˜
     /// </summary>
-    /// <returns>À¯Àú°¡ ¼ÓÇÑ ±¹°¡ÀÇ Àç»ê</returns>
+    /// <returns>ìœ ì €ê°€ ì†í•œ êµ­ê°€ì˜ ì¬ì‚°</returns>
     public long GetCurrentBalance()
     {
         return this.nation.balance;

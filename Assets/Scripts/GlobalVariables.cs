@@ -512,7 +512,7 @@ public static class GlobalVariables
     public static void LoadProducts()
     {
         var gameData = LoadJsonFile<GameDataFormat.ProductsWrapper>("Products");
-        // Products 占싸듸옙 (카탈占싸깍옙/占쏙옙占쌔곤옙)
+        // Products 로딩 (카탈로그/기준가)
         foreach (var prod in gameData.products)
         {
             GlobalVariables.PRODUCTS[prod.name] = new Products(prod.initialPrice);

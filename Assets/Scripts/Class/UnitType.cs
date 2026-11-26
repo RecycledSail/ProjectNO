@@ -1,5 +1,5 @@
 /// <summary>
-/// ю╞╢ж е╦ют е╛╥║╫╨
+/// Л°═К▀⌡ М┐─Л·┘ М│╢К·≤Л┼╓
 /// </summary>
 public class UnitType
 {

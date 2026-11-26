@@ -4,15 +4,15 @@ using UnityEngine;
 public class RegimentDetailUI : MonoBehaviour
 {
     public GameObject uiPanel;
-    public TMP_Text nameText; // ¿¬´ë ÀÌ¸§ ÅØ½ºÆ®
-    public TMP_Text popText; // ¿¬´ë ¼ö ÅØ½ºÆ®
+    public TMP_Text nameText; // ì—°ëŒ€ ì´ë¦„ í…ìŠ¤íŠ¸
+    public TMP_Text popText; // ì—°ëŒ€ ìˆ˜ í…ìŠ¤íŠ¸
     public TMP_Text hometownText;
-    private Nation nationData; // ¿¬´ë µ¥ÀÌÅÍ ÅØ½ºÆ®
+    private Nation nationData; // ì—°ëŒ€ ë°ì´í„° í…ìŠ¤íŠ¸
     private Regiment regiment;
     public GameObject squadPrefab;
     public Transform squadParent;
 
-    // ½Ì±ÛÅæ ÀÎ½ºÅÏ½º (´Ù¸¥ ½ºÅ©¸³Æ®¿¡¼­ ½±°Ô Á¢±Ù °¡´É)
+    // ì‹±ê¸€í†¤ ì¸ìŠ¤í„´ìŠ¤ (ë‹¤ë¥¸ ìŠ¤í¬ë¦½íŠ¸ì—ì„œ ì‰½ê²Œ ì ‘ê·¼ ê°€ëŠ¥)
     private static RegimentDetailUI _instance;
     public static RegimentDetailUI Instance
     {
@@ -26,24 +26,24 @@ public class RegimentDetailUI : MonoBehaviour
     }
 
     /// <summary>
-    /// °ÔÀÓ ½ÃÀÛ Àü ÃÊ±âÈ­ ¸Ş¼­µå (½Ì±ÛÅæ Áßº¹¹æÁö Ã³¸®)
+    /// ê²Œì„ ì‹œì‘ ì „ ì´ˆê¸°í™” ë©”ì„œë“œ (ì‹±ê¸€í†¤ ì¤‘ë³µë°©ì§€ ì²˜ë¦¬)
     /// </summary>
     private void Awake()
     {
-        // ½Ì±ÛÅæ Áßº¹ ¹æÁö ·ÎÁ÷
+        // ì‹±ê¸€í†¤ ì¤‘ë³µ ë°©ì§€ ë¡œì§
         if (_instance == null)
         {
             _instance = this;
         }
         else if (_instance != this)
         {
-            Destroy(gameObject);  // Áßº¹ ½Ã Á¦°Å
+            Destroy(gameObject);  // ì¤‘ë³µ ì‹œ ì œê±°
         }
     }
 
     private void Start()
     {
-        uiPanel.SetActive(false); // Ã³À½¿¡´Â UI¸¦ ¼û±è
+        uiPanel.SetActive(false); // ì²˜ìŒì—ëŠ” UIë¥¼ ìˆ¨ê¹€
     }
 
     
@@ -54,7 +54,7 @@ public class RegimentDetailUI : MonoBehaviour
 
 
     /// <summary>
-    /// Regiment ¹öÆ°ÀÌ Å¬¸¯µÉ ¶§ ½ÇÇàÇÒ ±â´É (¿¹: »ó¼¼ Á¤º¸ Ç¥½Ã).
+    /// Regiment ë²„íŠ¼ì´ í´ë¦­ë  ë•Œ ì‹¤í–‰í•  ê¸°ëŠ¥ (ì˜ˆ: ìƒì„¸ ì •ë³´ í‘œì‹œ).
     /// </summary>
     public void OnClick()
     {
@@ -63,13 +63,13 @@ public class RegimentDetailUI : MonoBehaviour
     }
 
     /// <summary>
-    /// Regiment µ¥ÀÌÅÍ¸¦ ¼³Á¤ÇÏ°í UI¸¦ ¾÷µ¥ÀÌÆ®ÇÕ´Ï´Ù.
+    /// Regiment ë°ì´í„°ë¥¼ ì„¤ì •í•˜ê³  UIë¥¼ ì—…ë°ì´íŠ¸í•©ë‹ˆë‹¤.
     /// </summary>
     public void OpenRegimentDetail(Regiment regiment)
     {
         nameText.text = regiment.name;
         popText.text = regiment.GetUnitCount().ToString();
-        // ±âÁ¸ ¸®½ºÆ® Á¤¸®
+        // ê¸°ì¡´ ë¦¬ìŠ¤íŠ¸ ì •ë¦¬
         foreach (Transform child in squadParent)
         {
             Destroy(child.gameObject);

@@ -13,7 +13,7 @@ public class Diplomacy
     public HashSet<Nation> rightNations { get; private set; }
     public DiplomacyType type { get; private set; }
 
-    // ¿Ü±³ °ü°è°¡ È°¼ºÈ­µÇ¾î ÀÖ´ÂÁö È®ÀÎ
+    // ì™¸êµ ê´€ê³„ê°€ í™œì„±í™”ë˜ì–´ ìˆëŠ”ì§€ í™•ì¸
     public bool isActive { get; private set; }
 
     public Diplomacy(HashSet<Nation> leftNations, HashSet<Nation> rightNations, DiplomacyType type)
@@ -27,25 +27,25 @@ public class Diplomacy
     }
 
     /// <summary>
-    /// ¿Ü±³ °ü°è¸¦ È°¼ºÈ­ÇÏ´Â ¸Ş¼­µå
-    /// NationµéÀÇ allies ¶Ç´Â enemies ¾È¿¡ »ó´ë±¹À» key·Î, ÀÌ ¿Ü±³°ü°è¸¦ value·Î Áı¾î³Ö´Â´Ù
-    /// Diplomacy ½ÃÀÛ ½Ã¿¡ ¼öÇàµÈ´Ù
+    /// ì™¸êµ ê´€ê³„ë¥¼ í™œì„±í™”í•˜ëŠ” ë©”ì„œë“œ
+    /// Nationë“¤ì˜ allies ë˜ëŠ” enemies ì•ˆì— ìƒëŒ€êµ­ì„ keyë¡œ, ì´ ì™¸êµê´€ê³„ë¥¼ valueë¡œ ì§‘ì–´ë„£ëŠ”ë‹¤
+    /// Diplomacy ì‹œì‘ ì‹œì— ìˆ˜í–‰ëœë‹¤
     /// </summary>
     public void SetNationDiplomacy()
     {
         if (isActive)
         {
-            Debug.LogWarning("¿Ü±³ °ü°è°¡ ÀÌ¹Ì È°¼ºÈ­µÇ¾î ÀÖ½À´Ï´Ù.");
+            Debug.LogWarning("ì™¸êµ ê´€ê³„ê°€ ì´ë¯¸ í™œì„±í™”ë˜ì–´ ìˆìŠµë‹ˆë‹¤.");
             return;
         }
 
         foreach (var lnation in leftNations)
         {
-            if (lnation == null) continue;  // null Ã¼Å©
+            if (lnation == null) continue;  // null ì²´í¬
 
             foreach (var rnation in rightNations)
             {
-                if (rnation == null || lnation == rnation) continue;  // null Ã¼Å© ¹× ÀÚ±â ÀÚ½Å Á¦¿Ü
+                if (rnation == null || lnation == rnation) continue;  // null ì²´í¬ ë° ìê¸° ìì‹  ì œì™¸
 
                 switch (type)
                 {
@@ -53,7 +53,7 @@ public class Diplomacy
                         lnation.allies.Add(rnation, this);
                         rnation.allies.Add(lnation, this);
 
-                        // ±âÁ¸ Àû´ë °ü°è°¡ ÀÖ´Ù¸é Á¦°Å
+                        // ê¸°ì¡´ ì ëŒ€ ê´€ê³„ê°€ ìˆë‹¤ë©´ ì œê±°
                         lnation.enemies.Remove(rnation);
                         rnation.enemies.Remove(lnation);
                         break;
@@ -62,7 +62,7 @@ public class Diplomacy
                         lnation.enemies.Add(rnation, this);
                         rnation.enemies.Add(lnation, this);
 
-                        // ±âÁ¸ µ¿¸Í °ü°è°¡ ÀÖ´Ù¸é Á¦°Å
+                        // ê¸°ì¡´ ë™ë§¹ ê´€ê³„ê°€ ìˆë‹¤ë©´ ì œê±°
                         lnation.allies.Remove(rnation);
                         rnation.allies.Remove(lnation);
                         break;
@@ -71,17 +71,17 @@ public class Diplomacy
         }
 
         isActive = true;
-        //Debug.Log($"¿Ü±³ °ü°è ¼³Á¤ ¿Ï·á: {type}");
+        //Debug.Log($"ì™¸êµ ê´€ê³„ ì„¤ì • ì™„ë£Œ: {type}");
     }
 
     /// <summary>
-    /// ¿Ü±³ °ü°è¸¦ Á¾·áÇÏ´Â ¸Ş¼­µå
+    /// ì™¸êµ ê´€ê³„ë¥¼ ì¢…ë£Œí•˜ëŠ” ë©”ì„œë“œ
     /// </summary>
     public void EndNationDiplomacy()
     {
         if (!isActive)
         {
-            Debug.LogWarning("¿Ü±³ °ü°è°¡ ÀÌ¹Ì ºñÈ°¼ºÈ­µÇ¾î ÀÖ½À´Ï´Ù.");
+            Debug.LogWarning("ì™¸êµ ê´€ê³„ê°€ ì´ë¯¸ ë¹„í™œì„±í™”ë˜ì–´ ìˆìŠµë‹ˆë‹¤.");
             return;
         }
 
@@ -93,7 +93,7 @@ public class Diplomacy
             {
                 if (rnation == null || lnation == rnation) continue;
 
-                // ¼³Á¤Çß´ø °ü°è Á¦°Å
+                // ì„¤ì •í–ˆë˜ ê´€ê³„ ì œê±°
                 switch (type)
                 {
                     case DiplomacyType.ALLY:
@@ -110,15 +110,15 @@ public class Diplomacy
         }
 
         isActive = false;
-        Debug.Log($"¿Ü±³ °ü°è ÇØÁ¦ ¿Ï·á: {type}");
+        Debug.Log($"ì™¸êµ ê´€ê³„ í•´ì œ ì™„ë£Œ: {type}");
     }
 
     /// <summary>
-    /// Æ¯Á¤ ±¹°¡ µÎ °³°¡ ÀÌ ¿Ü±³ °ü°è¿¡ Æ÷ÇÔµÇ´ÂÁö È®ÀÎ
+    /// íŠ¹ì • êµ­ê°€ ë‘ ê°œê°€ ì´ ì™¸êµ ê´€ê³„ì— í¬í•¨ë˜ëŠ”ì§€ í™•ì¸
     /// </summary>
-    /// <param name="nation1">È®ÀÎÇÒ ±¹°¡ 1¹ø</param>
-    /// <param name="nation2">È®ÀÎÇÒ ±¹°¡ 2¹ø</param>
-    /// <returns>Æ÷ÇÔµÇ¸é true, Æ÷ÇÔµÇÁö ¾ÊÀ¸¸é false</returns>
+    /// <param name="nation1">í™•ì¸í•  êµ­ê°€ 1ë²ˆ</param>
+    /// <param name="nation2">í™•ì¸í•  êµ­ê°€ 2ë²ˆ</param>
+    /// <returns>í¬í•¨ë˜ë©´ true, í¬í•¨ë˜ì§€ ì•Šìœ¼ë©´ false</returns>
     public bool ContainsNations(Nation nation1, Nation nation2)
     {
         return (leftNations.Contains(nation1) && rightNations.Contains(nation2)) ||
@@ -126,12 +126,12 @@ public class Diplomacy
     }
 
     /// <summary>
-    /// µğ¹ö±×¿ë ¿Ü±³°ü°è Á¤º¸ Ãâ·Â
+    /// ë””ë²„ê·¸ìš© ì™¸êµê´€ê³„ ì •ë³´ ì¶œë ¥
     /// </summary>
     public void PrintDiplomacyInfo()
     {
-        Debug.Log($"¿Ü±³ °ü°è: {type}, È°¼ºÈ­: {isActive}");
-        Debug.Log($"¿ŞÂÊ Áø¿µ: {string.Join(", ", leftNations)}");
-        Debug.Log($"¿À¸¥ÂÊ Áø¿µ: {string.Join(", ", rightNations)}");
+        Debug.Log($"ì™¸êµ ê´€ê³„: {type}, í™œì„±í™”: {isActive}");
+        Debug.Log($"ì™¼ìª½ ì§„ì˜: {string.Join(", ", leftNations)}");
+        Debug.Log($"ì˜¤ë¥¸ìª½ ì§„ì˜: {string.Join(", ", rightNations)}");
     }
 }

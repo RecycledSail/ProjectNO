@@ -2,19 +2,19 @@ using UnityEngine;
 
 public class CameraMove : MonoBehaviour
 {
-    // µå·¡±× ¼Óµµ, ÁÜ ¼Óµµ, ÃÖ¼Ò/ÃÖ´ë ÁÜ FOV
+    // ë“œë˜ê·¸ ì†ë„, ì¤Œ ì†ë„, ìµœì†Œ/ìµœëŒ€ ì¤Œ FOV
     public float dragSpeed = 500f;
     public float zoomSpeed = 100f;
     public float minZoom = 5f;
     public float maxZoom = 50f;
 
-    // Ä«¸Ş¶ó ÀÌµ¿ ÇÑ°è
+    // ì¹´ë©”ë¼ ì´ë™ í•œê³„
     public Vector2 moveThreshold = new Vector2(100, 100); // X, Z axis limit
 
-    // ÀÌÀü Update¶§ÀÇ ¸¶¿ì½º À§Ä¡ (ÇöÀç Update¶§ÀÇ À§Ä¡¿Í ºñ±³ÇØ¼­ ¾ó¸¶³ª ¿òÁ÷ÀÌ´ÂÁö »ç¿ë)
+    // ì´ì „ Updateë•Œì˜ ë§ˆìš°ìŠ¤ ìœ„ì¹˜ (í˜„ì¬ Updateë•Œì˜ ìœ„ì¹˜ì™€ ë¹„êµí•´ì„œ ì–¼ë§ˆë‚˜ ì›€ì§ì´ëŠ”ì§€ ì‚¬ìš©)
     private Vector3 dragOrigin;
 
-    // ÃÊ±â Ä«¸Ş¶óÀÇ À§Ä¡ (moveThreshold¿Í °°ÀÌ »ç¿ë)
+    // ì´ˆê¸° ì¹´ë©”ë¼ì˜ ìœ„ì¹˜ (moveThresholdì™€ ê°™ì´ ì‚¬ìš©)
     private Vector3 origin;
 
     private void Start()
@@ -29,7 +29,7 @@ public class CameraMove : MonoBehaviour
     }
 
     /// <summary>
-    /// ¸¶¿ì½º µå·¡±ë ÇÚµé¸µ ¸Ş¼­µå
+    /// ë§ˆìš°ìŠ¤ ë“œë˜ê¹… í•¸ë“¤ë§ ë©”ì„œë“œ
     /// </summary>
     void HandleMouseDrag()
     {
@@ -45,8 +45,8 @@ public class CameraMove : MonoBehaviour
     }
 
     /// <summary>
-    /// Ä«¸Ş¶ó¸¦ ÀÌµ¿½ÃÅ°´Â ¸Ş¼­µå
-    /// moveThreshold±îÁö¸¸ ¿òÁ÷ÀÏ ¼ö ÀÖÀ½ (¸Ê ¹ÛÀ¸·Î ³Ê¹« ¹ş¾î³ª´Â °Í ¹æÁö)
+    /// ì¹´ë©”ë¼ë¥¼ ì´ë™ì‹œí‚¤ëŠ” ë©”ì„œë“œ
+    /// moveThresholdê¹Œì§€ë§Œ ì›€ì§ì¼ ìˆ˜ ìˆìŒ (ë§µ ë°–ìœ¼ë¡œ ë„ˆë¬´ ë²—ì–´ë‚˜ëŠ” ê²ƒ ë°©ì§€)
     /// </summary>
     void MoveAround()
     {
@@ -65,8 +65,8 @@ public class CameraMove : MonoBehaviour
     }
 
     /// <summary>
-    /// FOV¸¦ º¯°æÇÏ¿© ÁÜÀÎ/ÁÜ¾Æ¿ôÀ» ÇÏ´Â ¸Ş¼­µå
-    /// ÃÖ¼Ò minZoom, ÃÖ´ë maxZoom FOV±îÁö¸¸ ÁÜÀÎ/ÁÜ¾Æ¿ô °¡´É
+    /// FOVë¥¼ ë³€ê²½í•˜ì—¬ ì¤Œì¸/ì¤Œì•„ì›ƒì„ í•˜ëŠ” ë©”ì„œë“œ
+    /// ìµœì†Œ minZoom, ìµœëŒ€ maxZoom FOVê¹Œì§€ë§Œ ì¤Œì¸/ì¤Œì•„ì›ƒ ê°€ëŠ¥
     /// </summary>
     void HandleZoom()
     {
