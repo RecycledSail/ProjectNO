@@ -43,6 +43,21 @@ public partial class ConstructionCompanyBuilding : Building
         return true;
     }
 
+    internal void ReleaseUnavailableProjects()
+    {
+        foreach (KeyValuePair<int, ConstructionMandate> slot in _active.ToArray())
+        {
+            ConstructionMandate mandate = slot.Value;
+            // Only mandates owned by a nation queue can be assigned again after release.
+            if (!mandate.IsActive ||
+                (mandate.Investor is Nation nation && nation.ConstructionMandates.Contains(mandate) &&
+                 mandate.TryReleaseForMaterials(this)))
+            {
+                _active.Remove(slot.Key);
+            }
+        }
+    }
+
     public void ProgressWeekly(double weeklyManhoursPerLevel)
     {
         double remainingManhours = Math.Max(0d, weeklyManhoursPerLevel) * level;

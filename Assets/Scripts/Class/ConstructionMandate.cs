@@ -34,7 +34,9 @@ public sealed partial class ConstructionMandate
     public long MaterialSpending => _materials.Spending;
     public bool ProcurementFailed { get; internal set; }
     public decimal MaterialProgressLimit => _materials.ProgressLimit;
-    public bool CanStart => IsActive && (Status == ConstructionMandateStatus.InProgress || _materials.CanStart);
+    public bool CanStart => IsActive && (_completedManhours > 0m || _materials.CanStart);
+    internal bool CanProgressWithMaterials =>
+        CanStart && _completedManhours < _requiredManhours * MaterialProgressLimit;
     public IReadOnlyDictionary<string, long> RequiredMaterials => _materials.Required;
     public IReadOnlyDictionary<string, long> AcquiredMaterials => _materials.Acquired;
     public IReadOnlyDictionary<string, long> ConsumedMaterials => _materials.Consumed;
@@ -122,7 +124,19 @@ public sealed partial class ConstructionMandate
             return false;
 
         AssignedCompany = company;
-        Status = ConstructionMandateStatus.Assigned;
+        Status = _completedManhours > 0m
+            ? ConstructionMandateStatus.InProgress
+            : ConstructionMandateStatus.Assigned;
+        return true;
+    }
+
+    internal bool TryReleaseForMaterials(ConstructionCompanyBuilding company)
+    {
+        if (AssignedCompany != company || !IsActive || CanProgressWithMaterials)
+            return false;
+
+        AssignedCompany = null;
+        Status = ConstructionMandateStatus.Requested;
         return true;
     }
 

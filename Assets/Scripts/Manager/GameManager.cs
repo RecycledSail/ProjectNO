@@ -419,25 +419,19 @@ public partial class GameManager : MonoBehaviour
             }
         }
 
-        // 2. Nation 주간 처리
-        foreach (Nation nation in nations.Values)
-        {
-            nation.SimulateWeeklyTurn();
-        }
-
-        // 3. Province 생산 단계 (생산만 수행)
+        // 2. Province 생산 단계 (생산만 수행)
         foreach (Province province in provinces.Values)
         {
             if (paidProvinces.Contains(province)) province.ProduceGoodsWeekly();
         }
 
-        // 4. 도로로 연결된 Province의 생산품을 Nation market으로 이동
+        // 3. 도로로 연결된 Province의 생산품을 Nation market으로 이동
         foreach (Nation nation in nations.Values)
         {
             TransferProvinceProductionToNationMarket(nation);
         }
 
-        // 5. Reserve every buyer globally, then clear each exact market once.
+        // 4. Reserve every buyer globally, then clear each exact market once.
         WeeklyMarketReport marketReport = WeeklyMarketSimulation.Process(
             nations.Values,
             provinces.Values,
@@ -451,7 +445,9 @@ public partial class GameManager : MonoBehaviour
                 $"{string.Join(", ", marketReport.FailedMarketIds)}");
         }
 
-        ConstructionWeeklySimulation.ProgressPaidCompanies(
+        // 5. Schedule construction with the materials secured this week.
+        ConstructionWeeklySimulation.Process(
+            nations.Values,
             provinces.Values,
             paidProvinces,
             GlobalVariables.minimumConstructionCompanyManHour);

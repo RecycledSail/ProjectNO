@@ -30,9 +30,7 @@ public static class ConstructionStatusText
         if (mandate.Status == ConstructionMandateStatus.Completed) return "Complete";
         if (mandate.Status == ConstructionMandateStatus.Cancelled) return "Cancelled";
         if (mandate.ProcurementFailed) return compact ? "Buy failed" : "Procurement failed";
-        double completed = 1d - mandate.RemainingManhours / mandate.RequiredManhours;
-        if (!mandate.CanStart || (mandate.MaterialProgressLimit < 1m &&
-            completed >= (double)mandate.MaterialProgressLimit)) return compact ? "Wait mats" : "Waiting for materials";
+        if (!mandate.CanProgressWithMaterials) return compact ? "Wait mats" : "Waiting for materials";
         if (mandate.Status == ConstructionMandateStatus.Requested) return compact ? "Queued" : "Awaiting contractor";
         return mandate.Status == ConstructionMandateStatus.InProgress ? "Building" : "Ready";
     }

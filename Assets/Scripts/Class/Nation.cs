@@ -293,7 +293,7 @@ public partial class Nation : IBuildingInvestor
     public void RetryPendingConstructionMandates()
     {
         foreach (ConstructionMandate mandate in _constructionMandates
-            .Where(item => item.Status == ConstructionMandateStatus.Requested))
+            .Where(item => item.Status == ConstructionMandateStatus.Requested && item.CanProgressWithMaterials))
         {
             TryAssignConstructionCompany(mandate);
         }

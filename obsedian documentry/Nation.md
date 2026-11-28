@@ -147,7 +147,7 @@ public Nation(int id, string name, List<ResearchNode> researches)
 
 건설 UI는 `CanPlaceConstructionMandate()`로 대상과 건물 타입을 검증한다. 대상은 국가 소유 지역이어야 하며, 같은 타입의 활성 계약이 없어야 한다. 기존 건물을 증설할 때는 해당 국가가 건물 소유자여야 한다. 발주자와 대상 지역은 같은 활성 원장을 사용하며, `BuildingRecipes.json`에서 불러온 유효한 레시피의 공사대금과 초기자본을 예치할 잔액이 필요하다.
 
-`PlaceConstructionMandate()`는 발주 검증에서 확인한 레시피와 예치액을 사용해 자금을 예치하고 계약을 생성한다. 계약 생성 중 오류가 나면 예치금을 반환한다. 계약은 대상 지역과 같은 국가 소속 인접 지역에서 수임 가능한 건설사를 찾는다. 배정되지 않은 계약은 `SimulateWeeklyTurn()` 때 다시 배정을 시도한다. 시공은 주간 시장 결제 후 `ConstructionWeeklySimulation`이 진행한다.
+`PlaceConstructionMandate()`는 발주 검증에서 확인한 레시피와 예치액을 사용해 자금을 예치하고 계약을 생성한다. 계약 생성 중 오류가 나면 예치금을 반환한다. 계약은 대상 지역과 같은 국가 소속 인접 지역에서 수임 가능한 건설사를 찾는다. 주간 시장 결제 후 자재 부족으로 진행할 수 없는 계약은 건설사 슬롯을 비운다. `SimulateWeeklyTurn()`은 현재 확보한 자재로 진행할 수 있는 대기 계약을 발주 순서대로 배정하고, `ConstructionWeeklySimulation`이 시공을 진행한다.
 
 `AddSpecialBuildingToQueue()`는 특수 건물의 남은 공수만 설정한다. 특수 건물 발주·시공은 구현되어 있지 않다.
 

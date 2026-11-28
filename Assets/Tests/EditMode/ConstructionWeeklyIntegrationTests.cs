@@ -184,6 +184,46 @@ public class ConstructionWeeklyIntegrationTests
     }
 
     [Test]
+    public void ContractAtMaterialLimit_YieldsSlotAndResumesWithPriorPayments()
+    {
+        Context c = new();
+        object first = c.Place(0);
+        c.Supply(3);
+        c.Payroll(1);
+        c.ProcessMarket();
+        c.Progress(10d);
+        Assert.That(Get(first, "Status").ToString(), Is.EqualTo("InProgress"));
+        Assert.That(Get(first, "RemainingManhours"), Is.EqualTo(7d));
+        Assert.That(Get(first, "PaidConstructionFee"), Is.EqualTo(30L));
+
+        object readyType = New("BuildingType", "Ready");
+        object readyRecipe = New("BuildingRecipe", "Ready");
+        Set(readyRecipe, "TimeToBuild", 10);
+        ((IDictionary)Find("GlobalVariables").GetField("BUILDING_RECIPE").GetValue(null))["Ready"] = readyRecipe;
+        object second = Call<object>(c.Nation, "PlaceConstructionMandate", readyType, c.Provinces[0]);
+        Assert.That(Get(second, "Status").ToString(), Is.EqualTo("Requested"));
+
+        c.BeginWeek();
+        c.Payroll(2);
+        c.ProcessMarket();
+        c.Progress(10d);
+        Assert.That(Get(second, "Status").ToString(), Is.EqualTo("Completed"));
+        Assert.That(Get(first, "AssignedCompany"), Is.Null);
+        Assert.That(Get(first, "RemainingManhours"), Is.EqualTo(7d));
+        Assert.That(Get(first, "PaidConstructionFee"), Is.EqualTo(30L));
+
+        c.BeginWeek();
+        c.Supply(7);
+        c.Payroll(3);
+        c.ProcessMarket();
+        c.Progress(10d);
+        Assert.That(Get(first, "Status").ToString(), Is.EqualTo("Completed"));
+        Assert.That(Get(first, "PaidConstructionFee"), Is.EqualTo(100L));
+        Assert.That(((IReadOnlyDictionary<string, long>)Get(first, "ConsumedMaterials"))["Iron"], Is.EqualTo(10L));
+        c.Audit();
+    }
+
+    [Test]
     public void StatusText_SeparatesContractEconomicsAndUnknownPricesFromZero()
     {
         Context c = new();

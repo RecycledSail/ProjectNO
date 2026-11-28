@@ -24,23 +24,34 @@ public static class ConstructionWeeklySimulation
     }
 
     public static void ProgressPaidCompanies(IEnumerable<Province> provinces,
+        IEnumerable<Province> paidProvinces, double weeklyManhoursPerLevel) =>
+        Process(null, provinces, paidProvinces, weeklyManhoursPerLevel);
+
+    public static void Process(IEnumerable<Nation> nations, IEnumerable<Province> provinces,
         IEnumerable<Province> paidProvinces, double weeklyManhoursPerLevel)
     {
         HashSet<Province> paid = new(paidProvinces ?? Enumerable.Empty<Province>());
-        List<ConstructionCompanyBuilding> companies = (provinces ?? Enumerable.Empty<Province>())
+        List<Province> provinceList = (provinces ?? Enumerable.Empty<Province>())
             .Where(province => province != null)
+            .Distinct()
+            .ToList();
+        List<ConstructionCompanyBuilding> companies = provinceList
             .SelectMany(province => province.buildings?.Values ?? Enumerable.Empty<Building>())
             .OfType<ConstructionCompanyBuilding>()
             .Distinct()
             .OrderBy(company => company.Account?.Id, System.StringComparer.Ordinal)
             .ToList();
         foreach (ConstructionCompanyBuilding company in companies)
+            company.ReleaseUnavailableProjects();
+
+        foreach (Nation nation in (nations ?? provinceList.Select(province => province.nation))
+            .Where(nation => nation != null).Distinct())
+        {
+            nation.SimulateWeeklyTurn();
+        }
+
+        foreach (ConstructionCompanyBuilding company in companies)
             if (paid.Contains(company.province))
                 company.ProgressWeekly(weeklyManhoursPerLevel);
     }
-
-    // Legacy direct entry point retained for callers that only need progression.
-    public static void Process(IEnumerable<Nation> nations, IEnumerable<Province> provinces,
-        IEnumerable<Province> paidProvinces, double weeklyManhoursPerLevel) =>
-        ProgressPaidCompanies(provinces, paidProvinces, weeklyManhoursPerLevel);
 }

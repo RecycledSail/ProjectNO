@@ -343,6 +343,33 @@ public class SaveRoundTripTests
     }
 
     [Test]
+    public void RestoredMaterialBlockedContract_YieldsSlotToReadyContract()
+    {
+        object paper = Call<object>(Nation, "PlaceConstructionMandate", Global("BUILDING_TYPE")["PaperShop"], Province);
+        object wheat = Call<object>(Nation, "PlaceConstructionMandate", Global("BUILDING_TYPE")["WheatField"], Province);
+        Assert.That(Get(paper, "Status").ToString(), Is.EqualTo("Assigned"));
+        Assert.That(Get(wheat, "Status").ToString(), Is.EqualTo("Requested"));
+
+        IDictionary products = (IDictionary)Get(Get(Province, "market"), "Products");
+        Set(products["Wood"], "Price", 1);
+        Call<object>(products["Wood"], "AddSupply", Get(Nation, "Account"), 800);
+        Assert.That(Static("ConstructionProcurement", "TryProcessMarket", TestEconomyFactory.ListOf("ConstructionMandate", wheat),
+            products, Get(Nation, "Ledger")), Is.True);
+        Assert.That(Get(wheat, "CanStart"), Is.True);
+
+        Apply(Capture());
+        Private(game, "ProcessWeeklyEvents");
+
+        var mandates = ((IEnumerable)Get(Nation, "ConstructionMandates")).Cast<object>().ToArray();
+        Assert.That(Get(mandates[0], "Status").ToString(), Is.EqualTo("Requested"));
+        Assert.That(Get(mandates[0], "AssignedCompany"), Is.Null);
+        Assert.That(Get(mandates[0], "RemainingManhours"), Is.EqualTo(90d));
+        Assert.That(Get(mandates[1], "AssignedCompany"), Is.Not.Null);
+        Assert.That(Get(mandates[1], "RemainingManhours"), Is.LessThan(40d));
+        Apply(Capture());
+    }
+
+    [Test]
     public void PartialConstruction_ResumesAndSettlesExactlyOnce()
     {
         object mandate = PrepareConstruction();
