@@ -152,11 +152,10 @@ public partial class Nation : IBuildingInvestor
         BuildingType buildingType,
         Province targetProvince)
     {
-        if (!CanPlaceConstructionMandate(buildingType, targetProvince, out _))
+        if (!TryPrepareConstruction(buildingType, targetProvince,
+                out BuildingRecipe recipe, out long escrowAmount, out _))
             return null;
 
-        BuildingRecipe recipe = GlobalVariables.BUILDING_RECIPE[buildingType.name];
-        long escrowAmount = checked(recipe.InitialCapital + recipe.ConstructionFee);
         MoneyAccount escrow = new(
             $"mandate:{name}:{targetProvince.name}:{buildingType.name}:{_constructionMandates.Count}");
         MoneyLedger ledger = targetProvince.ActiveLedger;
@@ -182,7 +181,8 @@ public partial class Nation : IBuildingInvestor
                 targetProvince,
                 recipe.TimeToBuild,
                 escrow,
-                recipe.InitialCapital);
+                recipe.InitialCapital,
+                recipe);
         }
         catch
         {
@@ -200,8 +200,18 @@ public partial class Nation : IBuildingInvestor
     public bool CanPlaceConstructionMandate(
         BuildingType buildingType,
         Province targetProvince,
+        out string error) =>
+        TryPrepareConstruction(buildingType, targetProvince, out _, out _, out error);
+
+    private bool TryPrepareConstruction(
+        BuildingType buildingType,
+        Province targetProvince,
+        out BuildingRecipe recipe,
+        out long escrowAmount,
         out string error)
     {
+        recipe = null;
+        escrowAmount = 0;
         error = null;
         if (buildingType == null || targetProvince == null)
         {
@@ -221,7 +231,7 @@ public partial class Nation : IBuildingInvestor
             return false;
         }
 
-        if (!GlobalVariables.BUILDING_RECIPE.TryGetValue(buildingType.name, out BuildingRecipe recipe))
+        if (!GlobalVariables.BUILDING_RECIPE.TryGetValue(buildingType.name, out recipe))
         {
             error = $"No recipe for {buildingType.name}.";
             return false;
@@ -233,7 +243,6 @@ public partial class Nation : IBuildingInvestor
             return false;
         }
 
-        long escrowAmount;
         try
         {
             recipe.ValidateConstructionContract();

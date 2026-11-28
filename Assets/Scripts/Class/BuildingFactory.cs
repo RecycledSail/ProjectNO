@@ -12,7 +12,8 @@ public static class BuildingFactory
             ? new ConstructionCompanyBuilding(buildingType, province, level)
             : new Building(buildingType, province) { level = level };
 
-        building.currentWorkers = currentWorkers;
+        if (currentWorkers != 0)
+            building.SetWorkersBeforeEmployment(currentWorkers);
 
         return building;
     }

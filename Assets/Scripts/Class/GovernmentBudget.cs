@@ -81,7 +81,7 @@ public partial class GovernmentBudget
         nation.researchFund = plan.NextResearchFund;
         foreach (KeyValuePair<Building, long> effect in plan.NextWorkerCounts)
             if (effect.Key.province.Employment == null)
-                effect.Key.currentWorkers = effect.Value;
+                effect.Key.SetWorkersBeforeEmployment(effect.Value);
         foreach (KeyValuePair<ProvinceEthnicPop, double> effect in plan.NextLivingStandards)
             effect.Key.livingStandard = effect.Value;
 

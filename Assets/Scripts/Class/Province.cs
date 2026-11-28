@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using UnityEngine.UIElements;
 
 /// <summary>
 /// Topography Enum 
@@ -90,19 +89,10 @@ public class Province
             totalPop += pep.population;
         }
 
-        // 내부 population 값 설정 (private set 우회)
-        SetPopulation(totalPop);
+        population = totalPop;
 
         // 인구 할당
         AllocateSpecialBuildingPopulation();
-    }
-
-    /// <summary>
-    /// 인구를 직접 설정 (초기화용)
-    /// </summary>
-    private void SetPopulation(long newPopulation)
-    {
-        typeof(Province).GetProperty("population")?.GetSetMethod(true)?.Invoke(this, new object[] { newPopulation });
     }
 
     /// <summary>
@@ -181,172 +171,7 @@ public class Province
     /// <summary>
     /// 매 주 Product 생산 수행
     /// </summary>
-    public void ProduceGoodsWeekly()
-    {
-        BaseProduction();
-        BuildingProduction();
-    }
-
-    private void BuildingProduction()
-    {
-        if (market == null || buildings == null) return;
-
-        foreach (Building building in buildings.Values)
-        {
-            if (building == null || building.level <= 0 || building.currentWorkers <= 0)
-                continue;
-
-            try
-            {
-                double scale;
-                Building.PreparedInputConsumption inputConsumption = null;
-                if (building.HasInputRecipe)
-                {
-                    if (building.buildingType.workerNeeded <= 0)
-                        continue;
-
-                    long workerUnits = building.currentWorkers / building.buildingType.workerNeeded;
-                    if (workerUnits <= 0 ||
-                        !building.TryPrepareInputConsumption(
-                            workerUnits,
-                            out long completeUnits,
-                            out inputConsumption) ||
-                        completeUnits <= 0)
-                    {
-                        continue;
-                    }
-
-                    scale = completeUnits;
-                }
-                else
-                {
-                    scale = building.ProduceItem();
-                    if (scale <= 0.0)
-                        continue;
-                }
-
-                if (!TryPrepareBuildingOutputs(building, scale, out List<BuildingOutputPlan> outputs) ||
-                    outputs.Count == 0)
-                {
-                    continue;
-                }
-
-                if (inputConsumption != null && !inputConsumption.Commit())
-                    continue;
-
-                AddBuildingOutputs(outputs);
-            }
-            catch (OverflowException)
-            {
-                // Invalid recipe arithmetic must not escape a void production cycle.
-            }
-        }
-    }
-
-    private bool TryPrepareBuildingOutputs(
-        Building building,
-        double scale,
-        out List<BuildingOutputPlan> outputs)
-    {
-        outputs = new List<BuildingOutputPlan>();
-        if (building?.Account == null || building.buildingType?.produceItems == null)
-            return false;
-
-        try
-        {
-            foreach (var produceItem in building.buildingType.produceItems)
-            {
-                if (produceItem.Value <= 0)
-                    continue;
-
-                if (string.IsNullOrEmpty(produceItem.Key))
-                    return false;
-
-                int amount = checked((int)Math.Floor(produceItem.Value * scale));
-                if (amount <= 0)
-                    continue;
-
-                bool isNewProduct = !market.Products.TryGetValue(produceItem.Key, out ProductState product);
-                if (isNewProduct)
-                {
-                    int basePrice = GlobalVariables.PRODUCTS.TryGetValue(produceItem.Key, out Products productData)
-                        ? productData.InitialPrice
-                        : 1;
-                    product = new ProductState(produceItem.Key, basePrice);
-                }
-
-                _ = checked(product.LastSupply + amount);
-                product.Inventory.ValidateCanReceive(new Dictionary<MoneyAccount, int>
-                {
-                    [building.Account] = amount
-                });
-                outputs.Add(new BuildingOutputPlan(
-                    produceItem.Key,
-                    product,
-                    amount,
-                    isNewProduct,
-                    building.Account));
-            }
-
-            return true;
-        }
-        catch (OverflowException)
-        {
-            outputs = null;
-            return false;
-        }
-        catch (ArgumentException)
-        {
-            outputs = null;
-            return false;
-        }
-        catch (InvalidOperationException)
-        {
-            outputs = null;
-            return false;
-        }
-    }
-
-    private void AddBuildingOutputs(IReadOnlyList<BuildingOutputPlan> outputs)
-    {
-        foreach (BuildingOutputPlan output in outputs)
-        {
-            if (output.IsNewProduct)
-                market.Products.Add(output.ProductName, output.Product);
-
-            output.Product.AddSupply(output.Owner, output.Amount);
-        }
-    }
-
-    private sealed class BuildingOutputPlan
-    {
-        public string ProductName { get; }
-        public ProductState Product { get; }
-        public int Amount { get; }
-        public bool IsNewProduct { get; }
-        public MoneyAccount Owner { get; }
-
-        public BuildingOutputPlan(
-            string productName,
-            ProductState product,
-            int amount,
-            bool isNewProduct,
-            MoneyAccount owner)
-        {
-            ProductName = productName;
-            Product = product;
-            Amount = amount;
-            IsNewProduct = isNewProduct;
-            Owner = owner;
-        }
-    }
-
-    /// <summary>
-    /// 매 주 실행되는 소비 단계
-    /// nation market에서 가능하면 소비, 불가능하면 province market에서 소비
-    /// 단, 수도와 도로로 연결되어 있어야 nation market에서 소비 가능
-    /// </summary>
-
+    public void ProduceGoodsWeekly() => ProvinceProduction.Run(this);
 
     /// <summary>
     /// 지역 내 모든 민족 집단의 월간 출생과 사망을 처리한다.
@@ -378,40 +203,6 @@ public class Province
         Employment?.Reconcile();
         AllocateSpecialBuildingPopulation();
     }
-
-    /// <summary>
-    /// 프로빈스에 자체적으로 달려 있는 기본 생산
-    /// 아무리 빈약한 프로빈스여도 이 생산량만큼은 기본으로 가지게 됨
-    /// 매 주 실행
-    /// </summary>
-    private void BaseProduction()
-    {
-        if (market == null || population <= 0 || provinceEthnicPops.Count == 0)
-            return;
-
-        Dictionary<ProvinceEthnicPop, long> populationWeights = provinceEthnicPops.ToDictionary(
-            pep => pep,
-            pep => pep.population);
-        Dictionary<ProvinceEthnicPop, long> productionByPopulation = ProportionalAllocator.Allocate(
-            100,
-            populationWeights,
-            pep => pep.Account.Id);
-
-        foreach (string prodName in GlobalVariables.CATEGORIES["basic_food"])
-        {
-            ProductState ps;
-            if (market.Products.TryGetValue(prodName, out ps))
-            {
-                // 여기 적절히 수절
-                foreach (KeyValuePair<ProvinceEthnicPop, long> share in productionByPopulation)
-                {
-                    if (share.Value > 0)
-                        ps.AddSupply(share.Key.Account, checked((int)share.Value));
-                }
-            }
-        }
-    }
-
 
     /// <summary>
     /// 우선순위에 따라 특수 건물에 인구를 할당한다.

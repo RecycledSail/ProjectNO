@@ -337,7 +337,7 @@ public class MarketLongRunTests
             InstallRecipe(FactoryType, 200_000L, 1);
             object building = ReflectionTestHelpers.New("Building", type, provinces[0]);
             Set(building, "level", 1);
-            Set(building, "currentWorkers", 1L);
+            ReflectionTestHelpers.SetWorkersBeforeEmployment(building, 1L);
             ((IDictionary)Get(provinces[0], "buildings"))[type] = building;
             return building;
         }
@@ -350,7 +350,7 @@ public class MarketLongRunTests
             InstallRecipe(ProducerType, 100_000L, 1);
             object building = ReflectionTestHelpers.New("Building", type, provinces[1]);
             Set(building, "level", 1);
-            Set(building, "currentWorkers", 1L);
+            ReflectionTestHelpers.SetWorkersBeforeEmployment(building, 1L);
             ((IDictionary)Get(provinces[1], "buildings"))[type] = building;
         }
 
@@ -360,7 +360,7 @@ public class MarketLongRunTests
             InstallRecipe(CompanyType, 100_000L, 1);
             object company = ReflectionTestHelpers.New(
                 "ConstructionCompanyBuilding", type, provinces[2], 1);
-            Set(company, "currentWorkers", 1L);
+            ReflectionTestHelpers.SetWorkersBeforeEmployment(company, 1L);
             ((IDictionary)Get(provinces[2], "buildings"))[type] = company;
         }
 

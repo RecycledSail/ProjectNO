@@ -299,7 +299,7 @@ public class ConstructionWeeklyIntegrationTests
                 object recipe = New("BuildingRecipe", "Company" + i);
                 Set(recipe, "InitialCapital", 100L); recipes["Company" + i] = recipe;
                 Companies[i] = New("ConstructionCompanyBuilding", type, Provinces[i], 1);
-                Set(Companies[i], "currentWorkers", 10L);
+                ReflectionTestHelpers.SetWorkersBeforeEmployment(Companies[i], 10L);
                 ((IDictionary)Get(Provinces[i], "buildings"))[type] = Companies[i];
             }
             Find("EconomicInitializer").GetMethod("Initialize").Invoke(null, new[] { TestEconomyFactory.ListOf("Nation", Nation), TestEconomyFactory.ListOf("Province", Provinces) });

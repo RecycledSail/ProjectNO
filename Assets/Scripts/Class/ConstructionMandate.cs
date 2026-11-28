@@ -62,6 +62,18 @@ public sealed partial class ConstructionMandate
         double requiredManhours,
         MoneyAccount escrowAccount,
         long investedCapital)
+        : this(investor, buildingType, targetProvince, requiredManhours, escrowAccount, investedCapital, null)
+    {
+    }
+
+    internal ConstructionMandate(
+        IBuildingInvestor investor,
+        BuildingType buildingType,
+        Province targetProvince,
+        double requiredManhours,
+        MoneyAccount escrowAccount,
+        long investedCapital,
+        BuildingRecipe validatedRecipe)
     {
         Investor = investor;
         BuildingType = buildingType ?? throw new ArgumentNullException(nameof(buildingType));
@@ -76,15 +88,19 @@ public sealed partial class ConstructionMandate
             (escrowAccount != null && requiredManhours <= 0d))
             throw new ArgumentOutOfRangeException(nameof(requiredManhours));
 
-        GlobalVariables.BUILDING_RECIPE.TryGetValue(buildingType.name, out BuildingRecipe recipe);
-        if (escrowAccount != null)
+        BuildingRecipe recipe = validatedRecipe;
+        if (recipe == null)
         {
-            if (recipe == null)
-                throw new InvalidOperationException("A funded construction contract requires a recipe.");
-            recipe.ValidateConstructionContract();
-            if (recipe.InitialCapital < 0)
-                throw new InvalidOperationException("Operating capital must be nonnegative.");
-            _ = checked(investedCapital + recipe.ConstructionFee);
+            GlobalVariables.BUILDING_RECIPE.TryGetValue(buildingType.name, out recipe);
+            if (escrowAccount != null)
+            {
+                if (recipe == null)
+                    throw new InvalidOperationException("A funded construction contract requires a recipe.");
+                recipe.ValidateConstructionContract();
+                if (recipe.InitialCapital < 0)
+                    throw new InvalidOperationException("Operating capital must be nonnegative.");
+                _ = checked(investedCapital + recipe.ConstructionFee);
+            }
         }
 
         Id = escrowAccount?.Id ?? $"mandate:{Guid.NewGuid():N}";

@@ -360,7 +360,7 @@ public class WeeklyMarketSimulationTests
             InstallRecipe(typeName, capital, 1);
             object building = ReflectionTestHelpers.New("Building", type, provinces[provinceIndex]);
             Set(building, "level", 1);
-            Set(building, "currentWorkers", 1L);
+            ReflectionTestHelpers.SetWorkersBeforeEmployment(building, 1L);
             ((IDictionary)Get(provinces[provinceIndex], "buildings"))[type] = building;
             return building;
         }
@@ -373,7 +373,7 @@ public class WeeklyMarketSimulationTests
             InstallRecipe(typeName, capital, 1);
             object building = ReflectionTestHelpers.New("Building", type, provinces[provinceIndex]);
             Set(building, "level", 1);
-            Set(building, "currentWorkers", 1L);
+            ReflectionTestHelpers.SetWorkersBeforeEmployment(building, 1L);
             ((IDictionary)Get(provinces[provinceIndex], "buildings"))[type] = building;
             return building;
         }
@@ -384,7 +384,7 @@ public class WeeklyMarketSimulationTests
             InstallRecipe(typeName, capital, 1);
             object company = ReflectionTestHelpers.New(
                 "ConstructionCompanyBuilding", type, provinces[provinceIndex], 1);
-            Set(company, "currentWorkers", 1L);
+            ReflectionTestHelpers.SetWorkersBeforeEmployment(company, 1L);
             ((IDictionary)Get(provinces[provinceIndex], "buildings"))[type] = company;
             return company;
         }

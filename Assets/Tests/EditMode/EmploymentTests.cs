@@ -36,7 +36,7 @@ public class EmploymentTests
     [Test]
     public void MultipleBuildings_CannotEmployMoreThanEachGroupsLaborSupply()
     {
-        Set(shop, "currentWorkers", 200L);
+        ReflectionTestHelpers.SetWorkersBeforeEmployment(shop, 200L);
         object second = AddBuilding("Second", 400, 400);
         Initialize();
         Assert.That(Get(province, "hiredPopulation"), Is.EqualTo(400L));
@@ -77,7 +77,8 @@ public class EmploymentTests
     public void ManagedWorkers_CannotBeAssignedDirectly()
     {
         Initialize();
-        Assert.Throws<TargetInvocationException>(() => Set(shop, "currentWorkers", 900L));
+        Assert.Throws<TargetInvocationException>(() =>
+            ReflectionTestHelpers.SetWorkersBeforeEmployment(shop, 900L));
         Assert.That(Get(shop, "currentWorkers"), Is.EqualTo(100L));
     }
 
@@ -199,7 +200,7 @@ public class EmploymentTests
         object type = Get(shop, "buildingType");
         shop = New("ConstructionCompanyBuilding", type, province, 1);
         ((IDictionary)Get(province, "buildings"))[type] = shop;
-        Set(shop, "currentWorkers", 50L);
+        ReflectionTestHelpers.SetWorkersBeforeEmployment(shop, 50L);
         Initialize();
         object mandate = New("ConstructionMandate", a, New("BuildingType", "Target"), province, 100d);
         try
@@ -219,7 +220,7 @@ public class EmploymentTests
     public void AnnualAgeTransition_ImmediatelyRemovesExcessEmployment()
     {
         Set(Get(shop, "buildingType"), "workerNeeded", 400L);
-        Set(shop, "currentWorkers", 400L);
+        ReflectionTestHelpers.SetWorkersBeforeEmployment(shop, 400L);
         Initialize();
         Call<object>(province, "AdvanceAgeGroupsOneYear");
         Assert.That(Get(a, "EmployedPopulation"), Is.EqualTo(99L));
@@ -302,7 +303,8 @@ public class EmploymentTests
     {
         object type = New("BuildingType", name); Set(type, "workerNeeded", capacity);
         object building = New("Building", type, province);
-        Set(building, "level", 1); Set(building, "currentWorkers", workers);
+        Set(building, "level", 1);
+        ReflectionTestHelpers.SetWorkersBeforeEmployment(building, workers);
         ((IDictionary)Get(province, "buildings"))[type] = building;
         return building;
     }

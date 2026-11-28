@@ -228,7 +228,7 @@ public class MarketClearingPerformanceTests
                         object factory = ReflectionTestHelpers.New(
                             "Building", factoryType, province);
                         ReflectionTestHelpers.Set(factory, "level", 1);
-                        ReflectionTestHelpers.Set(factory, "currentWorkers", 1L);
+                        ReflectionTestHelpers.SetWorkersBeforeEmployment(factory, 1L);
                         buildings.Add(factoryType, factory);
                         Factories.Add(factory);
                     }

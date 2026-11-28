@@ -259,7 +259,7 @@ public class FactoryMarketOrderTests
                 ? ReflectionTestHelpers.New("ConstructionCompanyBuilding", type, Province, 1)
                 : ReflectionTestHelpers.New("Building", type, Province);
             Set(building, "level", 1);
-            Set(building, "currentWorkers", workers);
+            ReflectionTestHelpers.SetWorkersBeforeEmployment(building, workers);
             ((IDictionary)Get(Province, "buildings")).Add(type, building);
             return building;
         }

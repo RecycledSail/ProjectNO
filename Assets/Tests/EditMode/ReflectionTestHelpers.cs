@@ -43,6 +43,13 @@ public static class ReflectionTestHelpers
         field.SetValue(instance, value);
     }
 
+    public static void SetWorkersBeforeEmployment(object building, long workers)
+    {
+        MethodInfo method = Find("Building").GetMethod(
+            "SetWorkersBeforeEmployment", BindingFlags.Instance | BindingFlags.NonPublic);
+        method.Invoke(building, new object[] { workers });
+    }
+
     public static T Call<T>(object instance, string name, params object[] args)
     {
         MethodInfo method = instance.GetType().GetMethods(

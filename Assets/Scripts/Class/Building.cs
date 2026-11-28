@@ -28,18 +28,16 @@ public partial class Building
     public BuildingType buildingType;
     public Province province;
     private long openingWorkers;
-    public long currentWorkers
+    public long currentWorkers => province.Employment?.WorkersAt(this) ?? openingWorkers;
+
+    internal void SetWorkersBeforeEmployment(long workers)
     {
-        get => province.Employment?.WorkersAt(this) ?? openingWorkers;
-        set
-        {
-            if (province.Employment != null && value != 0)
-                throw new System.InvalidOperationException("Managed workers must be assigned through employment.");
-            if (province.Employment != null && province.buildings.ContainsValue(this))
-                throw new System.InvalidOperationException("Managed workers cannot be assigned directly.");
-            openingWorkers = value;
-        }
+        if (province.Employment != null)
+            throw new System.InvalidOperationException("Managed workers must be assigned through employment.");
+
+        openingWorkers = workers;
     }
+
     public int level = 0; // 현재 빌딩의 레벨
     public IBuildingInvestor Owner { get; internal set; }
     public MoneyAccount Account { get; }
@@ -76,7 +74,7 @@ public partial class Building
         {
             // 일단 한번에 50명씩 고용
             long hirePeople = math.min(level * buildingType.workerNeeded - currentWorkers, 50);
-            currentWorkers += hirePeople;
+            SetWorkersBeforeEmployment(currentWorkers + hirePeople);
             //TODO: 로직 추가
             return true;
         }
