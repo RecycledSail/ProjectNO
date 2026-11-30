@@ -1,632 +1,435 @@
 # PlayScene UI 구조 정리
 
-분석 대상: `Assets/Scenes/PlayScene.unity`
+`PlayScene`의 HUD와 팝업은 `UIManager`에서 날짜 갱신과 팝업 이동을 공유한다.
 
-참고 스크립트:
+## 화면 연결
 
-- `Assets/Scripts/UI/UIManager.cs`
-- `Assets/Scripts/UI/NationUI.cs`
-- `Assets/Scripts/UI/MarketUI.cs`
-- `Assets/Scripts/UI/FinanceUI.cs`
-- `Assets/Scripts/UI/ProvinceDetailUI.cs`
-- `Assets/Scripts/UI/ArmyUI.cs`
-- `Assets/Scripts/UI/RegimentDetailUI.cs`
-- `Assets/Scripts/UI/BuildUI.cs`
-- `Assets/Scripts/UI/BuildProvinceUI.cs`
-- `Assets/Scripts/UI/SaveUI.cs`
-- `Assets/Scripts/UI/ResearchUI.cs`
+| 화면 | 진입과 표시 |
+| --- | --- |
+| `Canvas/Buttons` | 군대·건설·시장·국가 등 주요 화면을 연다. |
+| `Canvas/TopUI` | 날짜·배속·국가·인구·GDP·통화를 표시한다. |
+| 군대 | 연대 목록에서 분대 상세를 연다. 지도 마커에서도 연대 데이터를 표시한다. |
+| 건설 | 건물 유형에서 부지 선택으로 이동한다. 대기열에서 공정과 자재 상태를 표시한다. |
+| 국가·지역·시장 | 국가와 지역, 건물, 상품의 데이터 목록을 표시한다. |
+| 재정 | 슬라이더로 정책 예산을 조정하고 산업 지원 입력을 연다. |
+| 저장 | 저장 화면과 슬롯 조작은 [[SaveManager]]에 있다. |
 
-관련 문서:
+팝업은 `Canvas/PopupUI`, 전체 화면은 `Canvas/FullUI`에 배치한다. 씬·프리팹의 Inspector 참조와 버튼 콜백을 연결한다. 날짜별 갱신에는 `GameManager.dayUIEvent`를 사용한다.
 
-- [[UI 시스템]]: `PlayScene`의 전체 UI 흐름과 팝업 관리 구조
-- [[GameManager]]: 날짜 진행, 플레이어 상태, `dayUIEvent` 갱신 흐름
-- [[GlobalVariables]]: UI가 참조하는 전역 데이터와 JSON 기반 런타임 데이터
-- [[Nation]]: 국가 UI, 시장 UI, 재정 UI, 건설 UI의 중심 데이터
-- [[Province]]: 지역 목록, 지역 상세, 지역 시장/건물 UI의 중심 데이터
-- [[Market]]: 시장 목록, 상품 가격, 지역/국가 시장 표시와 연결되는 데이터
-- [[GovernmentBudget]]: 재정 UI의 세금, 통화량, 정책 예산 데이터
-- [[Building]]: 건설 UI와 지역 건물 목록에서 표시되는 건물 데이터
-- [[ConstructionRequest]]: 건설 예약과 건설 대기열 UI의 기반 데이터
-- [[건설 시스템 현황]]: 건설 UI 이후 예약, 진행, 완공 연결 상태와 미완성 지점
-- [[Diplomacy]]: 외교 목록과 전체 화면 외교 UI의 기반 데이터
-- [[Regiment]]: 군대 목록과 연대 상세 UI의 기반 데이터
-- [[SaveManager]]: 저장 UI의 저장 실행 흐름
-- [[EconomicEngine]]: 경제/시장 갱신 결과가 UI에 반영되는 상위 흐름
+## 스크립트 개요
 
-## 1. 현재 구조
+| 스크립트 | 역할 |
+| --- | --- |
+| [UIManager.cs](../Assets/Scripts/UI/UIManager.cs) | 상단 상태 바와 공용 팝업 스택, 저장 진입점 및 날짜 표시를 관리한다. |
+| [HeaderDrag.cs](../Assets/Scripts/UI/HeaderDrag.cs) | 팝업 헤더의 포인터 드래그로 패널 위치를 이동한다. |
+| [PieChart.cs](../Assets/Scripts/UI/PieChart.cs) | 비율에 따라 UI 부채꼴을 생성하고 색을 설정한다. |
+| [ArmyUI.cs](../Assets/Scripts/UI/ArmyUI.cs) | 플레이어 연대 목록과 군대 패널의 하위 화면을 제어한다. |
+| [RegimentButtonUI.cs](../Assets/Scripts/UI/Army/RegimentButtonUI.cs) | 목록에서 개별 연대의 요약과 상세 화면 진입을 맡는다. |
+| [RegimentUI.cs](../Assets/Scripts/UI/Army/RegimentUI.cs) | 지도 마커에 연대 이름과 병력을 표시한다. |
+| [SquadUI.cs](../Assets/Scripts/UI/Army/SquadUI.cs) | 연대 상세 화면에서 개별 분대 요약을 표시한다. |
+| [RegimentDetailUI.cs](../Assets/Scripts/UI/RegimentDetailUI.cs) | 선택한 연대의 분대 목록을 상세 팝업에 표시한다. |
+| [BuildUI.cs](../Assets/Scripts/UI/BuildUI.cs) | 건설 메뉴에서 건물 종류와 발주 대기열을 표시한다. |
+| [BuildProvinceUI.cs](../Assets/Scripts/UI/BuildProvinceUI.cs) | 건물 유형을 정한 뒤 지역별 건설 후보를 표시한다. |
+| [BuildingButtonUI.cs](../Assets/Scripts/UI/Building/BuildingButtonUI.cs) | 국가 내 건물 유형별 총 레벨을 표시한다. |
+| [BuildProvinceButtonUI.cs](../Assets/Scripts/UI/Building/BuildProvinceButtonUI.cs) | 부지별 건설 가능 조건과 발주 클릭을 처리한다. |
+| [BuildQueueItem.cs](../Assets/Scripts/UI/Building/BuildQueueItem.cs) | 공사 대기열 한 행에 계약 상태와 공정률을 표시한다. |
+| [BuildRequirementTooltip.cs](../Assets/Scripts/UI/BuildRequirementTooltip.cs) | 건설 조건 안내를 포인터 위치에 표시한다. |
+| [ProduceUI.cs](../Assets/Scripts/UI/Building/ProduceUI.cs) | 건물 생산 항목의 종류와 수량을 표시한다. |
+| [MarketUI.cs](../Assets/Scripts/UI/MarketUI.cs) | 국가 상품 시장의 목록과 팝업 탭을 제어한다. |
+| [ProductButtonUI.cs](../Assets/Scripts/UI/Province/ProductButtonUI.cs) | 시장 상품 행의 가격·수요·공급·재고 표시를 맡는다. |
+| [NationUI.cs](../Assets/Scripts/UI/NationUI.cs) | 선택한 국가의 지역 목록, 외교 관계와 국가 통계를 표시한다. |
+| [NationButtonUI.cs](../Assets/Scripts/UI/Nation/NationButtonUI.cs) | 국가 이름을 표시하고 클릭으로 국가 화면을 연다. |
+| [ProvinceDetailUI.cs](../Assets/Scripts/UI/ProvinceDetailUI.cs) | 지역의 인구·식량·건물·시장 상세 팝업을 표시한다. |
+| [ProvinceUI.cs](../Assets/Scripts/UI/Province/ProvinceUI.cs) | 지도 지역 오브젝트의 지역 데이터와 클릭 콜백을 연결한다. |
+| [ProvinceBuildingButtonUI.cs](../Assets/Scripts/UI/Province/ProvinceBuildingButtonUI.cs) | 지역 건물 항목의 레벨과 고용 표시를 맡는다. |
+| [FinanceUI.cs](../Assets/Scripts/UI/FinanceUI.cs) | 재정 팝업에서 예산 규모, 정책 비율, 적용액을 조정한다. |
+| [BudgetUI.cs](../Assets/Scripts/UI/BudgetUI.cs) | 슬라이더로 예산 비중을 편집하고 합계와 물가 상태를 표시한다. |
+| [IndustrySubsidyPanel.cs](../Assets/Scripts/UI/IndustrySubsidyPanel.cs) | 산업별 지원금 입력 행을 만들고 지원금 합계를 표시한다. |
+| [IndustrySubsidyRow.cs](../Assets/Scripts/UI/IndustrySubsidyRow.cs) | 산업 이름과 지원금 입력 필드를 연결한다. |
+| [OpenIndustrySubsidyButton.cs](../Assets/Scripts/UI/OpenIndustrySubsidyButton.cs) | 산업 지원금 버튼과 패널을 연결한다. |
+| [ResearchUI.cs](../Assets/Scripts/UI/ResearchUI.cs) | 연구 화면의 Unity 컴포넌트 틀이다. |
 
-씬에 직접 붙는 화면 스크립트와 실행 중 추가되는 UI 스크립트는 `Assets/Scripts/UI/`에 있다. `PlayScene`에서 사용하는 프리팹의 컴포넌트는 `Army/`, `Building/`, `Province/`, `Nation/`, `Save/` 하위 폴더에 있다. `ProductButtonUI`는 지역 상품 프리팹과 재정 화면에서 함께 사용한다.
+## 함수 표
 
-`PlayScene`의 UI는 하나의 `Canvas` 아래에 크게 네 그룹으로 나뉜다.
+| 스크립트 | 함수 목록 | 선언 수 |
+| --- | --- | ---: |
+| `UIManager` | [[#UIManager]] | 16 |
+| `HeaderDrag` | [[#HeaderDrag]] | 3 |
+| `PieChart` | [[#PieChart]] | 4 |
+| `ArmyUI` | [[#ArmyUI]] | 7 |
+| `RegimentButtonUI` | [[#RegimentButtonUI]] | 5 |
+| `RegimentUI` | [[#RegimentUI]] | 6 |
+| `SquadUI` | [[#SquadUI]] | 5 |
+| `RegimentDetailUI` | [[#RegimentDetailUI]] | 5 |
+| `BuildUI` | [[#BuildUI]] | 11 |
+| `BuildProvinceUI` | [[#BuildProvinceUI]] | 9 |
+| `BuildingButtonUI` | [[#BuildingButtonUI]] | 4 |
+| `BuildProvinceButtonUI` | [[#BuildProvinceButtonUI]] | 9 |
+| `BuildQueueItem` | [[#BuildQueueItem]] | 4 |
+| `BuildRequirementTooltip` | [[#BuildRequirementTooltip]] | 8 |
+| `ProduceUI` | [[#ProduceUI]] | 6 |
+| `MarketUI` | [[#MarketUI]] | 9 |
+| `ProductButtonUI` | [[#ProductButtonUI]] | 5 |
+| `NationUI` | [[#NationUI]] | 12 |
+| `NationButtonUI` | [[#NationButtonUI]] | 2 |
+| `ProvinceDetailUI` | [[#ProvinceDetailUI]] | 13 |
+| `ProvinceUI` | [[#ProvinceUI]] | 2 |
+| `ProvinceBuildingButtonUI` | [[#ProvinceBuildingButtonUI]] | 5 |
+| `FinanceUI` | [[#FinanceUI]] | 30 |
+| `BudgetUI` | [[#BudgetUI]] | 15 |
+| `IndustrySubsidyPanel` | [[#IndustrySubsidyPanel]] | 7 |
+| `IndustrySubsidyRow` | [[#IndustrySubsidyRow]] | 2 |
+| `OpenIndustrySubsidyButton` | [[#OpenIndustrySubsidyButton]] | 2 |
+| `ResearchUI` | [[#ResearchUI]] | 2 |
 
-```text
-Canvas
-├─ EventSystem
-├─ Buttons
-├─ TopUI
-├─ PopupUI
-├─ FullUI
-└─ OpenSaveButton
-```
+## 함수별 개요
 
-### Buttons
+입력은 선언된 매개변수다. `out`은 출력에, `ref`는 양쪽에 표시한다. `—`는 해당 항목이 없음을 뜻한다.
 
-게임 화면에 항상 떠 있는 메인 메뉴 버튼 영역이다.
+### UIManager
 
-```text
-Buttons
-├─ ArmyButton
-├─ BuildButton
-├─ MarketButton
-├─ NationButton
-├─ ResearchButton
-└─ SaveButton
-```
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | UI 관리 인스턴스와 팝업 상태를 초기화한다. | — | — |
+| `Start` | 날짜 UI 이벤트를 연결한다. | — | — |
+| `OnDestroy` | 날짜 UI 이벤트 연결을 해제한다. | — | — |
+| `Update` | 프레임 루프의 전체 UI 콜백이다. | — | — |
+| `UpdateTopUI` | 상단 날짜·인구·통화·GDP·국가 표시를 갱신한다. | — | — |
+| `ShortenValue` | 큰 수를 단위 접미사가 있는 표시 문자열로 압축한다. | `long val` | `string` |
+| `UpdateCurrencyText` | 국가 재산 표시를 갱신한다. | — | — |
+| `UpdatePopulation` | 국가 인구 표시를 갱신한다. | — | — |
+| `UpdateGDP` | 국가 GDP 표시를 갱신한다. | — | — |
+| `UpdateNationName` | 선택 국가의 이름 표시를 갱신한다. | — | — |
+| `UpdateUIDate` | 현재 게임 날짜와 배속 표시를 갱신한다. | — | — |
+| `GoBackPopUp` | 이전 팝업으로 돌아간다. | — | — |
+| `ReplacePopUp` | 현재 팝업을 새 팝업으로 교체한다. | `GameObject go` | `bool` |
+| `SavePopUp` | 팝업을 스택에 저장하고 지정 팝업을 표시한다. | — | `bool` |
+| `ClosePopUp` | 지정 팝업을 닫고 스택 상태를 갱신한다. | — | — |
+| `SaveGame` | 저장 패널을 연다. | — | — |
 
-각 버튼은 `Button` 계열 UI와 아이콘 오브젝트를 가진다. 버튼 클릭 시 대응되는 UI의 `Open...UI()` 메서드를 호출하는 용도로 보인다.
+### HeaderDrag
 
-관련 UI:
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 드래그할 UI Transform과 좌표 참조를 준비한다. | — | — |
+| `OnPointerDown` | 드래그 시작 위치를 기록한다. | `PointerEventData eventData` | — |
+| `OnDrag` | 포인터 이동량을 패널 위치에 반영한다. | `PointerEventData eventData` | — |
 
-- `ArmyButton` -> `ArmyUI.OpenArmyUI()`
-- `BuildButton` -> `BuildUI.OpenBuildUI()`
-- `MarketButton` -> `MarketUI.OpenMarketUI()`
-- `NationButton` -> `NationUI.OpenNationUI()`
-- `SaveButton` 또는 `OpenSaveButton` -> `SaveUI`
+### PieChart
 
-### TopUI
-
-상단 상태 표시줄이다. `UIManager`가 [[GameManager]]의 `GameManager.Instance.dayUIEvent`에 연결되어 날짜 단위로 값을 갱신한다.
-
-```text
-TopUI
-├─ CurrencyUI
-│  └─ CurrencyText
-├─ GDPUI
-│  └─ GDPText
-├─ PopulationUI
-│  └─ PopulationText
-└─ DateFrame
-   ├─ Decoration
-   └─ DateText
-```
-
-표시 값:
-
-- 재화: `CurrencyText`
-- GDP: `GDPText`
-- 인구: `PopulationText`
-- 시간/속도: `DateText`
-
-### PopupUI
-
-일반 팝업 패널 묶음이다. [[UI 시스템]]의 중심 역할을 하는 `UIManager.ReplacePopUp()`이 현재 팝업을 닫고 새 팝업을 열며, 내부적으로 이전 팝업을 스택에 저장한다.
-
-```text
-PopupUI
-├─ ArmyUI
-├─ RegimentDetailUI
-├─ BuildUI
-├─ BuildProvinceUI
-├─ MarketUI
-├─ NationUI
-├─ FinanceUI
-├─ ProvinceDetailUI
-└─ SaveUI
-```
-
-공통 패턴:
-
-- 루트 패널 오브젝트가 있고, 해당 스크립트의 `uiPanel`에 자기 자신 또는 패널이 연결된다.
-- `Start()`에서 대부분 `uiPanel.SetActive(false)`로 닫힌 상태를 만든다.
-- 제목 영역, 배경, 닫기 버튼, 탭 버튼, 리스트용 `ScrollRect`를 조합한다.
-- 여러 화면을 가진 UI는 `subUIs` 리스트와 `ChangeSubUI(int index)`로 하위 패널을 전환한다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Start` | 원형 차트의 시작 콜백이다. | — | — |
+| `Update` | 프레임 루프의 차트 콜백이다. | — | — |
+| `UpdatePieChart` | 전달받은 그룹별 비중에 맞춰 차트 요소를 갱신한다. | `List<ProvinceEthnicPop> pops` | — |
+| `InstantiatePieElement` | 지정 색과 비율의 부채꼴 UI 요소를 만든다. | `float fillAmount`, `int index` | — |
 
 ### ArmyUI
 
-지도 위 연대 마커의 `RegimentUI`는 `BattleManager`가 연결한 연대의 병력 수를 표시한다. `WarTestScene`에서는 두 마커에 붙은 `WarTestRegimentSetup`이 테스트 연대를 만들어 연결한다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 싱글턴과 군대 UI 참조를 초기화한다. | — | — |
+| `Start` | 군대 UI의 시작 상태를 설정한다. | — | — |
+| `Update` | 5프레임 단위의 카운터를 갱신한다. | — | — |
+| `OpenArmyUI` | 군대 패널을 열고 연대 목록을 초기화한다. | — | — |
+| `InitRegimentList` | 플레이어의 연대 항목 버튼을 배치한다. | — | — |
+| `ChangeSubUI` | 선택한 군대 하위 화면을 표시한다. | `int index` | — |
+| `CloseArmyUI` | 군대 패널을 닫는다. | — | — |
 
-[[Nation]]이 보유한 [[Regiment]] 목록을 보여주는 군대 목록 팝업이다.
+### RegimentButtonUI
 
-```text
-ArmyUI
-├─ ArmyTitle
-│  └─ ArmyTitleText
-├─ ArmyBack
-├─ ArmyClose
-└─ RegimentListView
-   └─ Viewport
-      └─ Content
-```
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetRegimentData` | 연대를 연결하고 이름·병력 표시를 초기화한다. | `Nation nation`, `Regiment regiment` | — |
+| `Update` | 프레임 루프의 연대 항목 콜백이다. | — | — |
+| `OnDestroy` | 등록했던 UI 갱신 이벤트를 해제한다. | — | — |
+| `UpdatePopCount` | 연대 병력을 집계해 숫자 표시를 갱신한다. | — | — |
+| `OnClick` | 연결된 연대의 상세 화면을 연다. | — | — |
 
-동작:
+### RegimentUI
 
-- `OpenArmyUI()`에서 [[GameManager]]를 통해 플레이어 [[Nation]]을 가져온다.
-- `InitRegimentList()`에서 `Content` 자식을 비우고 `regimentItemPrefab`을 생성한다.
-- 생성된 항목은 `RegimentButtonUI.SetRegimentData()`로 데이터를 받는다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetRegiment` | 표시할 연대를 연결한다. | `Regiment regiment` | — |
+| `Start` | 연대 UI를 초기화하고 데이터 갱신에 연결한다. | — | — |
+| `OnDestroy` | 지도 마커의 이벤트 연결을 해제한다. | — | — |
+| `CheckUpdateRegimentUI` | 갱신 조건을 확인한 뒤 표시를 업데이트한다. | — | — |
+| `CheckAliveRegiment` | 현재 연대의 생존 여부를 확인한다. | — | `bool` |
+| `UpdateRegimentUI` | 연대의 이름·병력 표시를 갱신한다. | — | — |
+
+### SquadUI
+
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetSquadData` | 분대를 연결하고 이름과 병력 표시를 초기화한다. | `Squad squad` | — |
+| `OnDestroy` | 날짜 UI 갱신 연결을 해제한다. | — | — |
+| `Update` | 프레임 루프의 분대 항목 콜백이다. | — | — |
+| `UpdatePopCount` | 분대의 현재 병력 표시를 갱신한다. | — | — |
+| `OnClick` | 분대 항목 클릭 콜백이다. | — | — |
 
 ### RegimentDetailUI
 
-부대 상세 팝업이다.
-
-```text
-RegimentDetailUI
-├─ RegimentDetailTitle
-│  └─ RegimentTitleText
-├─ RegimentDetailBack
-├─ TotalPopArea
-├─ HometownArea
-├─ RegimentDetailClose
-└─ SquadListView
-   └─ Viewport
-      └─ Content
-```
-
-역할:
-
-- 선택한 [[Regiment]]의 총 병력, 출신지, 분대 목록을 표시하는 상세 화면이다.
-- `SquadListView`의 `Content`에 분대 프리팹을 동적으로 넣는 구조다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 연대 상세 UI 인스턴스를 초기화한다. | — | — |
+| `Start` | 연대 상세의 시작 상태를 설정한다. | — | — |
+| `Update` | 프레임 루프의 연대 상세 콜백이다. | — | — |
+| `OnClick` | 현재 클릭 동작이 비어 있다. | — | — |
+| `OpenRegimentDetail` | 연대 정보를 설정하고 분대 항목을 구성한다. | `Regiment regiment` | — |
 
 ### BuildUI
 
-건설/생산 관련 메인 팝업이다.
-
-```text
-BuildUI
-├─ ToBuildButton
-├─ ToQueueButton
-├─ ToRoadButton
-├─ BuildTitle
-├─ BuildBack
-├─ BuildClose
-├─ BuildProduct
-│  ├─ BuildListView
-│  │  └─ Viewport
-│  │     └─ Content
-│  └─ BuildDetail
-│     ├─ Background
-│     ├─ Frame
-│     ├─ DetailedProductUI
-│     ├─ AutoBuildButton
-│     └─ ManualBuildButton
-├─ BuildQueue
-│  └─ Viewport
-│     └─ Content
-└─ BuildRoad
-   ├─ RoadInfoText
-   └─ Viewport
-      └─ Content
-```
-
-동작:
-
-- `BuildProduct`, `BuildQueue`, `BuildRoad`가 `subUIs`로 전환된다.
-- `InitBuildList()`가 [[GlobalVariables]]의 `GlobalVariables.PRODUCTS.Keys`를 순회하며 `BuildItemPrefab`을 `BuildListParent`에 생성한다.
-- `ManualBuildButton`은 `OnManualButtonClick()`으로 `BuildProvinceUI`를 연다.
-- `UpdateQueue()`는 [[ConstructionRequest]]의 건설 예약 목록을 `BuildQueueItemPrefab`으로 표시한다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 건설 화면 인스턴스와 동작 참조를 초기화한다. | — | — |
+| `Start` | 건설 화면의 초기 데이터와 UI 이벤트를 연결한다. | — | — |
+| `OnDestroy` | 건설 화면에 연결한 날짜 이벤트를 해제한다. | — | — |
+| `OpenBuildUI` | 건설 메뉴를 열고 상품 목록과 대기열을 갱신한다. | — | — |
+| `UpdateBuildUI` | 건설 상품 목록과 선택 상품 상세, 계약 대기열을 갱신한다. | — | — |
+| `InitBuildList` | 상품 카탈로그에 따라 생산 선택 행을 만들고 이전 선택을 유지한다. | — | — |
+| `ChangeSubUI` | 건설 화면에서 활성 하위 패널을 바꾼다. | `int index` | — |
+| `CloseBuildUI` | 건설 팝업을 닫는다. | — | — |
+| `OnManualButtonClick` | 선택한 상품에 건물 유형이 매핑돼 있으면 부지 선택을 연다. | — | — |
+| `UpdateDetailUI` | 선택 상품의 이름, 공급과 수요를 표시한다. | — | — |
+| `UpdateQueue` | 플레이어 국가의 계약 목록을 대기열 항목에 반영한다. | — | — |
 
 ### BuildProvinceUI
 
-특정 [[Building]]을 지을 [[Province]]를 선택하는 팝업이다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 지역 건설 화면 인스턴스를 초기화한다. | — | — |
+| `Start` | 지역 건설 화면의 초기 상태와 날짜 이벤트를 설정한다. | — | — |
+| `Update` | 프레임 루프의 건설 지역 화면 콜백이다. | — | — |
+| `OnDestroy` | 지역 건설 화면의 날짜 갱신을 해제한다. | — | — |
+| `OpenBuildProvinceUI` | 선택한 건물 유형을 연결하고 부지 선택 화면을 연다. | `BuildingType buildingType` | — |
+| `UpdateBuildProvinceUI` | 활성 화면의 건설 가능 표시를 갱신한다. | — | — |
+| `UpdateBuildProvinceList` | 건설 유형에 맞는 지역별 버튼을 채운다. | — | — |
+| `ChangeSubUI` | 건설 지역 화면의 하위 패널을 전환한다. | `int index` | — |
+| `CloseBuildUI` | 부지 선택 화면을 닫는다. | — | — |
 
-```text
-BuildProvinceUI
-├─ BuildProvinceTitle
-│  └─ BuildProvinceTitleText
-├─ BuildProvinceBack
-├─ BuildProvinceClose
-└─ BuildProvinceListView
-   └─ Viewport
-      └─ Content
-```
+### BuildingButtonUI
 
-동작:
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetBuildingData` | 건물 유형을 설정하고 이름과 수량 표시를 갱신한다. | `Nation nation`, `BuildingType buildingType` | — |
+| `Update` | 프레임마다 수량 표시를 갱신한다. | — | — |
+| `UpdateCount` | 국가의 지역에서 해당 유형 건물의 레벨 합계를 표시한다. | — | — |
+| `OnClick` | 현재 클릭 동작이 비어 있다. | — | — |
 
-- `OpenBuildProvinceUI(BuildingType buildingType)`에서 대상 건물 타입을 받는다.
-- `UpdateBuildProvinceList()`가 현재 [[Nation]]의 [[Province]] 목록을 비교하며 필요한 항목만 추가/삭제한다.
-- 항목 프리팹은 `BuildProvinceButtonUI.SetBuildingData(province, currentBuildingType)`로 초기화된다.
+### BuildProvinceButtonUI
+
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 지역 건설 버튼의 초기 설정을 적용한다. | — | — |
+| `DisableNonBuildButtons` | 현재 항목에서 발주에 쓰지 않는 버튼을 비활성화한다. | — | — |
+| `SetBuildingData` | 대상 건물 유형과 지역을 연결하고 표시를 갱신한다. | `Province province`, `BuildingType buildingType` | — |
+| `OnDestroy` | 지역 발주 버튼의 갱신 이벤트를 해제한다. | — | — |
+| `UpdateCount` | 대상 건물이 현재 지역에 있는 수량을 표시한다. | — | — |
+| `UpdateBuildButtonState` | 발주 가능 여부로 버튼 상태와 설명을 갱신한다. | — | — |
+| `CanStartConstruction` | 대상 계약의 발주 조건을 확인한다. | — | `bool` |
+| `GetBuildTooltipMessage` | 부지의 발주 가능 여부에 따른 설명을 구한다. | — | `string` |
+| `OnClick` | 국가에 선택한 부지의 건설 발주를 요청한다. | — | — |
+
+### BuildQueueItem
+
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetMandate` | 표시할 계약을 연결한다. | `ConstructionMandate mandate` | — |
+| `Update` | 프레임 콜백에서 진행 표시를 갱신한다. | — | — |
+| `UpdateManhour` | 계약의 공정과 요약 텍스트를 표시한다. | — | — |
+| `OnClick` | 현재 클릭 동작이 비어 있다. | — | — |
+
+### BuildRequirementTooltip
+
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetMessage` | 현재 건설 조건의 안내 문구를 설정한다. | `string tooltipMessage` | — |
+| `OnPointerEnter` | 포인터가 들어오면 안내 표시 조건을 평가한다. | `PointerEventData eventData` | — |
+| `OnPointerExit` | 포인터가 나가면 안내를 숨긴다. | `PointerEventData eventData` | — |
+| `Update` | 프레임마다 안내의 위치 또는 표시 조건을 갱신한다. | — | — |
+| `ShowOrHide` | 메시지와 호버 상태에 따라 안내 표시를 갱신한다. | — | — |
+| `Hide` | 안내 오브젝트를 숨긴다. | — | — |
+| `EnsureTooltip` | 안내에 필요한 패널과 텍스트를 준비한다. | — | — |
+| `PositionTooltip` | 화면 좌표에 맞춰 안내의 위치를 정한다. | — | — |
+
+### ProduceUI
+
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetProduceData` | 생산 상세 표시에 필요한 항목을 연결한다. | `Nation nation`, `string productName` | — |
+| `Refresh` | 연결된 생산 데이터의 표시를 갱신한다. | — | — |
+| `Update` | 프레임 루프의 생산 항목 콜백이다. | — | — |
+| `UpdateCount` | 해당 항목의 수량 표시를 갱신한다. | — | — |
+| `OnClick` | 건설 화면의 선택 상품으로 지정하고 상세 표시를 갱신한다. | — | — |
+| `OnDestroy` | 현재 제거 작업이 비어 있다. | — | — |
 
 ### MarketUI
 
-[[Market]] 정보를 보여주는 팝업이다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 시장 화면 인스턴스를 초기화한다. | — | — |
+| `Start` | 시장 화면의 초기 상태와 날짜 갱신을 설정한다. | — | — |
+| `Update` | 프레임 루프의 시장 화면 콜백이다. | — | — |
+| `OnDestroy` | 시장 화면의 날짜 이벤트를 해제한다. | — | — |
+| `UpdateMarketUI` | 시장이 열려 있으면 표시를 갱신한다. | — | — |
+| `OpenMarketUI` | 시장 팝업을 열고 상품 목록을 준비한다. | — | — |
+| `InitMarketList` | 상품 상태에서 시장 항목을 만든다. | — | — |
+| `ChangeSubUI` | 선택한 시장 하위 화면을 표시한다. | `int index` | — |
+| `CloseMarketUI` | 시장 팝업을 닫는다. | — | — |
 
-```text
-MarketUI
-├─ MarketTitle
-├─ ToMarketListButton
-├─ ToStatsButton
-├─ MarketBack
-├─ MarketClose
-├─ MarketListView
-│  ├─ Viewport
-│  │  └─ Content
-│  └─ Scrollbar Vertical
-└─ NationStatsView
-   └─ StatsText
-```
+### ProductButtonUI
 
-동작:
-
-- `MarketListView`와 `NationStatsView`를 `subUIs`로 전환하는 구조다.
-- `InitMarketList()`는 현재 비어 있고 TODO 상태다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetProductOrigin` | 표시할 상품 데이터를 연결한다. | `ProductState productState` | — |
+| `Update` | 프레임 루프의 상품 항목 콜백이다. | — | — |
+| `UpdateProductButtonUI` | 상품 통계와 가격 표시를 갱신한다. | — | — |
+| `OnClick` | 상품 항목 클릭 콜백을 처리한다. | — | — |
+| `OnDestroy` | 상품 행의 UI 갱신 이벤트를 해제한다. | — | — |
 
 ### NationUI
 
-[[Nation]] 정보 팝업이다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 국가 화면 인스턴스를 초기화한다. | — | — |
+| `Start` | 국가 화면의 시작 상태와 날짜 갱신을 설정한다. | — | — |
+| `Update` | 프레임 루프의 국가 화면 콜백이다. | — | — |
+| `OnDestroy` | 국가 화면의 갱신 이벤트를 해제한다. | — | — |
+| `UpdateNationUI` | 열려 있는 국가 화면의 표시를 갱신한다. | — | — |
+| `OpenNationUI` | 플레이어 국가의 화면을 연다. | `Nation nation` | — |
+| `OpenNationUI` | 지정한 국가의 화면을 연다. | — | — |
+| `InitProvinceList` | 지정 국가의 지역 버튼을 구성한다. | — | — |
+| `InitDiplomacyStats` | 국가의 동맹·적대 상태를 표시한다. | — | — |
+| `InitNationStats` | 국가 인구 등 요약 통계를 표시한다. | — | — |
+| `ChangeSubUI` | 선택한 국가 하위 패널을 표시한다. | `int index` | — |
+| `CloseNationUI` | 국가 화면을 닫는다. | — | — |
 
-```text
-NationUI
-├─ NationTitle
-├─ ToProvinceListButton
-├─ ToDiplomacyListButton
-├─ ToStatsButton
-├─ NationBack
-├─ NationClose
-├─ ProvinceListView
-│  └─ Viewport
-│     └─ Content
-├─ DiplomacyListView
-│  └─ Viewport
-│     └─ Content
-│        ├─ EnemyContent
-│        └─ AllyContent
-└─ NationStatsView
-   └─ StatsText
-```
+### NationButtonUI
 
-동작:
-
-- `ProvinceListView`, `DiplomacyListView`, `NationStatsView`가 `subUIs`로 전환된다.
-- `InitProvinceList()`는 [[Nation]]의 [[Province]]를 `ProvinceButton` 프리팹으로 생성한다.
-- `InitDiplomacyStats()`는 [[Diplomacy]] 관계를 기준으로 `AllyContent`, `EnemyContent` 아래에 국가 버튼을 동적으로 생성한다.
-- `InitNationStats()`는 수도, 인구, 재화를 텍스트로 갱신한다.
-
-### FinanceUI
-
-[[GovernmentBudget]] 기반의 재정/예산 팝업이다.
-
-```text
-FinanceUI
-├─ FinanceTitle
-├─ GoBackButton
-├─ CloseButton
-└─ ListView
-   └─ Viewport
-      └─ Content
-         ├─ GoldInflationSection
-         ├─ YearFinanceSection
-         └─ FinanceSelectSection
-            ├─ MilitaryBudgetArea
-            ├─ IndustryBudgetArea
-            ├─ RealEstateBudgetArea
-            └─ ResearchBudgetArea
-```
-
-동작:
-
-- 각 예산 영역은 `Slider`와 텍스트 표시를 가진다.
-- `OpenFinanceUI()`에서 현재 [[Nation]]을 설정하고 `InitFinanceView()`를 호출한다.
-- 슬라이더 값은 0~100의 정수 퍼센트로 고정된다.
-- 값 변경 시 [[GovernmentBudget]]의 `GovernmentBudget.Policy`에 금액으로 환산되어 반영된다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetProvinceData` | 연결된 국가와 버튼 라벨을 설정한다. | `Nation nation` | — |
+| `OnClick` | 연결한 국가 화면을 연다. | — | — |
 
 ### ProvinceDetailUI
 
-[[Province]] 상세 팝업이다.
-
-```text
-ProvinceDetailUI
-├─ ToMarketStatsButton
-├─ ToBuildingButton
-├─ ProvinceTitle
-├─ ProvinceDescText
-├─ ProvinceBack
-├─ ProvinceClose
-├─ ProvinceStatsView
-│  └─ Viewport
-│     └─ Content
-├─ ProvinceMarketView
-│  └─ Viewport
-│     └─ Content
-└─ ProvinceBuildingView
-   └─ Viewport
-      └─ Content
-```
-
-동작:
-
-- `ProvinceStatsView`, `ProvinceMarketView`, `ProvinceBuildingView`가 `subUIs`로 전환된다.
-- `OpenProvinceDetailUI(Province province)`에서 [[Province]] 이름, 지형 설명, [[Market]]/[[Building]] 리스트를 초기화한다.
-- [[Market]] 항목은 `ProductButtonUI`, [[Building]] 항목은 `ProvinceBuildingButtonUI`로 생성된다.
-
-### SaveUI
-
-세이브 목록 및 저장 입력 팝업이다.
-
-```text
-SaveUI
-├─ SaveTitle
-├─ SaveClose
-├─ Scroll View
-│  └─ Viewport
-│     └─ Content
-├─ SaveFileInput
-│  └─ Text Area
-│     ├─ Placeholder
-│     └─ Text
-└─ SaveButton
-```
-
-동작:
-
-- `OnEnable()`에서 저장 파일 목록을 읽고 `buttonPrefab`을 `content` 아래에 생성한다.
-- `OnDisable()`에서 생성된 버튼들을 정리한다.
-- `OnSaveButtonClick()`은 입력 필드 값을 [[GlobalVariables]]의 `GlobalVariables.saveFileName`에 넣고 [[SaveManager]]로 저장 후 `MainMenuScene`으로 이동한다.
-
-### FullUI
-
-화면 전체를 쓰는 대형 UI 묶음이다. 현재 `ResearchUI`, `DiplomacyUI`는 비활성 상태로 배치되어 있다. 특히 `DiplomacyUI`는 [[Diplomacy]] 흐름과 연결될 UI로 볼 수 있다.
-
-```text
-FullUI
-├─ ResearchUI
-│  ├─ TitlePanel
-│  ├─ EraButtons
-│  ├─ ReseachClose
-│  ├─ Researches
-│  └─ DetailTextBackground
-└─ DiplomacyUI
-   ├─ TitlePanel
-   ├─ EraButtons
-   ├─ CancelButton
-   ├─ ConfirmButton
-   ├─ ResetButton
-   ├─ Researches
-   ├─ PlayerOneBackground
-   └─ PlayerTwoBackground
-```
-
-특징:
-
-- `PopupUI`처럼 작은 패널이 아니라 중앙의 큰 화면형 UI다.
-- `ResearchUI.cs`는 현재 빈 스크립트에 가깝고 실제 동작 구현이 거의 없다.
-- `DiplomacyUI`는 씬에는 구성되어 있지만 [[Diplomacy]] 대응 전용 스크립트는 아직 확인되지 않는다.
-
-### 씬에서 직접 연결된 UI 프리팹
-
-`PlayScene.unity`에서 UI 스크립트 필드에 직접 연결된 프리팹은 아래와 같다. 대부분 `ScrollRect > Viewport > Content` 아래에 런타임으로 생성되는 리스트 아이템 프리팹이다.
-
-| 씬 오브젝트 | 스크립트 | 필드 | 연결 프리팹 | 용도 |
-| --- | --- | --- | --- | --- |
-| `ArmyUI` | `ArmyUI` | `regimentItemPrefab` | `Assets/Prefabs/UI/UI/Army/RegimentButton.prefab` | [[Regiment]] 목록 버튼 |
-| `RegimentDetailUI` | `RegimentDetailUI` | `squadPrefab` | `Assets/Prefabs/UI/UI/Army/RegimentSquadUI.prefab` | 분대 상세 행 |
-| `BuildUI` | `BuildUI` | `BuildItemPrefab` | `Assets/Prefabs/UI/UI/Build/ProduceButton.prefab` | 생산/건설 상품 버튼 |
-| `BuildUI` | `BuildUI` | `BuildQueueItemPrefab` | `Assets/Prefabs/UI/UI/Build/BuildQueueItem.prefab` | [[ConstructionRequest]] 기반 건설 대기열 행 |
-| `BuildProvinceUI` | `BuildProvinceUI` | `BuildItemPrefab` | `Assets/Prefabs/UI/UI/Build/BuildProvinceButton.prefab` | 건설 대상 [[Province]] 버튼 |
-| `NationUI` | `NationUI` | `provinceItemPrefab` | `Assets/Prefabs/UI/UI/Button/ProvinceButton.prefab` | [[Nation]] 소속 [[Province]] 버튼 |
-| `NationUI` | `NationUI` | `nationItemPrefab` | `Assets/Prefabs/UI/UI/Button/NationButton.prefab` | [[Diplomacy]]용 동맹/적국 [[Nation]] 버튼 |
-| `ProvinceDetailUI` | `ProvinceDetailUI` | `marketChild` | `Assets/Prefabs/UI/UI/Province/ProductButton.prefab` | [[Province]] [[Market]] 상품 행 |
-| `ProvinceDetailUI` | `ProvinceDetailUI` | `buildingChild` | `Assets/Prefabs/UI/UI/Province/BuildingButton.prefab` | [[Province]] [[Building]] 행 |
-| `SaveUI` | `SaveUI` | `buttonPrefab` | `Assets/Prefabs/UI/UI/Button/SaveButton.prefab` | 저장 파일 선택 버튼 |
-
-현재 `MarketUI`에는 `MarketItemPrefab` 필드가 있지만, `PlayScene.unity` 기준으로는 `Assets/Prefabs/UI` 아래 프리팹과 직접 연결된 항목이 확인되지 않는다. `InitMarketList()`도 TODO 상태라 [[Market]] 목록 기능을 붙일 때 프리팹 연결과 생성 로직을 함께 정리해야 한다.
-
-프리팹 연결 흐름은 다음과 같다.
-
-```text
-UI 루트 오브젝트
-└─ UI 스크립트
-   ├─ Content Transform 필드
-   └─ Item Prefab 필드
-      └─ Instantiate(itemPrefab, contentParent)
-```
-
-## 2. 유사한 형태를 만드는 방법
-
-### A. 메인 버튼 구조 만들기
-
-사용 예: `ArmyButton`, `BuildButton`, `MarketButton`
-
-1. `Canvas > Buttons` 아래에 새 `Button` 오브젝트를 만든다.
-2. 버튼 안에 아이콘용 `Image` 자식을 둔다.
-3. `Button.onClick`에 대상 UI 스크립트의 `Open...UI()` 메서드를 연결한다.
-4. 기존 Steampunk UI 프리팹을 쓰려면 `Assets/Gentleland/SteampunkUI/Prefabs/Icon Buttons`의 아이콘 버튼을 기반으로 만든다.
-5. 새 버튼이 여는 UI가 팝업이라면 `Open...UI()` 내부에서 `UIManager.Instance.ReplacePopUp(gameObject)`을 호출한다.
-
-권장 구조:
-
-```text
-Buttons
-└─ NewFeatureButton
-   └─ FeatureIcon
-```
-
-### B. 상단 상태 표시 UI 만들기
-
-사용 예: `CurrencyUI`, `GDPUI`, `PopulationUI`, `DateFrame`
-
-1. `Canvas > TopUI` 아래에 프레임 또는 이미지 오브젝트를 만든다.
-2. 자식으로 `TMP_Text`를 둔다.
-3. `UIManager` 또는 별도 상태 UI 스크립트에 `TMP_Text` 필드를 추가한다.
-4. [[GameManager]]의 `GameManager.Instance.dayUIEvent`에 갱신 메서드를 연결한다.
-5. 숫자 표시는 `UIManager.ShortenValue(long)` 같은 공통 포맷터를 재사용한다.
-
-권장 구조:
-
-```text
-TopUI
-└─ NewStatusUI
-   └─ NewStatusText
-```
-
-### C. 일반 팝업 패널 만들기
-
-사용 예: `ArmyUI`, `MarketUI`, `BuildProvinceUI`
-
-1. `Canvas > PopupUI` 아래에 루트 패널을 만든다.
-2. 루트 패널에 전용 MonoBehaviour를 붙이고 `uiPanel`에 루트 패널을 연결한다.
-3. 제목, 배경, 닫기 버튼, 리스트 영역을 자식으로 구성한다.
-4. `Start()`에서 `uiPanel.SetActive(false)`를 호출해 초기에는 닫아둔다.
-5. 열기 메서드에서 필요한 데이터를 세팅하고 `UIManager.Instance.ReplacePopUp(gameObject)`을 호출한다.
-6. 닫기 버튼은 해당 UI의 `Close...UI()` 또는 `UIManager.Instance.ClosePopUp()`에 연결한다.
-
-권장 구조:
-
-```text
-PopupUI
-└─ NewPopupUI
-   ├─ NewTitle
-   │  └─ NewTitleText
-   ├─ NewBack
-   ├─ NewClose
-   └─ NewListView
-      └─ Viewport
-         └─ Content
-```
-
-### D. 탭 전환 팝업 만들기
-
-사용 예: `BuildUI`, `NationUI`, `ProvinceDetailUI`
-
-1. 루트 패널 아래에 탭 버튼들을 만든다.
-2. 각 탭에 대응하는 하위 패널을 만든다.
-3. 스크립트에 `public List<GameObject> subUIs`와 `currentOpenSubUI`를 둔다.
-4. `Start()`에서 첫 번째 패널만 켜고 나머지는 끈다.
-5. 탭 버튼의 `onClick`에 `ChangeSubUI(index)`를 연결한다.
-
-권장 구조:
-
-```text
-NewTabbedUI
-├─ ToFirstTabButton
-├─ ToSecondTabButton
-├─ FirstTab
-└─ SecondTab
-```
-
-핵심 코드 패턴:
-
-```csharp
-public void ChangeSubUI(int index)
-{
-    currentOpenSubUI.SetActive(false);
-    subUIs[index].SetActive(true);
-    currentOpenSubUI = subUIs[index];
-}
-```
-
-### E. 동적 리스트 만들기
-
-사용 예: `RegimentListView`, `ProvinceListView`, `BuildListView`, `SaveUI`의 `Scroll View`
-
-1. `Scroll View`를 만들고 `Viewport > Content` 구조를 유지한다.
-2. `Content`에 `VerticalLayoutGroup` 또는 필요한 Layout Group을 붙인다.
-3. 항목 프리팹을 만든 뒤, 항목 스크립트에 `Set...Data()` 초기화 메서드를 둔다.
-4. UI 스크립트에 `Transform contentParent`, `GameObject itemPrefab` 필드를 둔다.
-5. Inspector에서 `Content` 오브젝트를 부모 Transform 필드에 연결하고, 항목 프리팹을 Prefab 필드에 연결한다.
-6. 갱신 시 기존 자식을 제거하거나, `BuildProvinceUI`처럼 기존 항목을 재사용한다.
-
-현재 씬의 대표 연결 예:
-
-| 리스트 | Content 필드 | 프리팹 필드 | 연결 프리팹 |
+| 함수 | 개요 | 입력 | 출력 |
 | --- | --- | --- | --- |
-| 연대 목록 | `ArmyUI.regimentListParent` | `ArmyUI.regimentItemPrefab` | `RegimentButton.prefab` |
-| 분대 목록 | `RegimentDetailUI.squadParent` | `RegimentDetailUI.squadPrefab` | `RegimentSquadUI.prefab` |
-| 생산 목록 | `BuildUI.BuildListParent` | `BuildUI.BuildItemPrefab` | `ProduceButton.prefab` |
-| 건설 대기열 | `BuildUI.BuildQueueParent` | `BuildUI.BuildQueueItemPrefab` | `BuildQueueItem.prefab` |
-| 건설 [[Province]] 목록 | `BuildProvinceUI.BuildListParent` | `BuildProvinceUI.BuildItemPrefab` | `BuildProvinceButton.prefab` |
-| [[Nation]] 소속 [[Province]] 목록 | `NationUI.provinceListParent` | `NationUI.provinceItemPrefab` | `ProvinceButton.prefab` |
-| [[Diplomacy]] 국가 목록 | `NationUI.allyListParent`, `NationUI.enemyListParent` | `NationUI.nationItemPrefab` | `NationButton.prefab` |
-| [[Province]] [[Market]] 목록 | `ProvinceDetailUI.marketPanel` | `ProvinceDetailUI.marketChild` | `ProductButton.prefab` |
-| [[Province]] [[Building]] 목록 | `ProvinceDetailUI.buildingPanel` | `ProvinceDetailUI.buildingChild` | `BuildingButton.prefab` |
-| 세이브 파일 목록 | `SaveUI.content` | `SaveUI.buttonPrefab` | `SaveButton.prefab` |
+| `Awake` | 지역 상세 인스턴스와 UI 참조를 초기화한다. | — | — |
+| `Start` | 지역 상세의 갱신 이벤트와 초기 상태를 설정한다. | — | — |
+| `OnDestroy` | 지역 상세의 갱신 이벤트를 해제한다. | — | — |
+| `Update` | 프레임 루프의 지역 화면 콜백이다. | — | — |
+| `UpdateProvinceUI` | 선택한 지역의 표시를 갱신한다. | — | — |
+| `OpenProvinceDetailUI` | 지정한 지역을 연결하고 상세 팝업을 연다. | `Province province` | — |
+| `UpdateUI` | 지역의 데이터와 화면 표시를 연결한다. | — | — |
+| `UpdatePopulationText` | 지역 인구·고용 숫자를 갱신한다. | — | — |
+| `UpdateCropsText` | 지역의 식량 관련 수치를 갱신한다. | — | — |
+| `UpdatePieChart` | 민족집단별 인구를 비율 차트에 반영한다. | — | — |
+| `InitBuildingPanel` | 지역 건물의 목록과 항목 참조를 구성한다. | — | — |
+| `InitMarketPanel` | 지역 시장의 상품 항목을 구성한다. | — | — |
+| `ChangeSubUI` | 선택한 지역 하위 패널을 표시한다. | `int index` | — |
 
-기본 생성 패턴:
+### ProvinceUI
 
-```csharp
-foreach (Transform child in contentParent)
-{
-    Destroy(child.gameObject);
-}
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetProvinceData` | 지역 오브젝트가 가리키는 지역을 연결한다. | `Province province` | — |
+| `OnClick` | 지역의 상세 UI를 연다. | — | — |
 
-foreach (var data in dataList)
-{
-    GameObject item = Instantiate(itemPrefab, contentParent);
-    item.GetComponent<ItemUI>().SetData(data);
-}
-```
+### ProvinceBuildingButtonUI
 
-### F. 슬라이더 기반 설정 UI 만들기
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `SetBuildingData` | 표시할 지역 건물을 연결한다. | `Building building` | — |
+| `Update` | 프레임 루프의 지역 건물 항목 콜백이다. | — | — |
+| `OnDestroy` | 건물 표시의 갱신 이벤트를 해제한다. | — | — |
+| `UpdateBuilding` | 건물의 레벨·노동자 정보를 표시한다. | — | — |
+| `OnClick` | 건물 항목 클릭 콜백을 처리한다. | — | — |
 
-사용 예: `FinanceUI`
+### FinanceUI
 
-1. 각 설정 항목을 `Text + Slider + ValueText` 형태로 만든다.
-2. `Slider.minValue = 0`, `Slider.maxValue = 100`, `Slider.wholeNumbers = true`로 설정한다.
-3. 스크립트에서 `onValueChanged`를 연결한다.
-4. 데이터에서 UI로 값을 넣을 때는 이벤트 중복 반영을 막는 `_suppressSliderEvents` 같은 플래그를 둔다.
-5. 총합이 제한을 넘는 경우 텍스트 색상이나 경고 표시를 갱신한다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 재정 화면 인스턴스와 참조를 초기화한다. | — | — |
+| `Start` | 재정 슬라이더와 날짜 갱신을 연결한다. | — | — |
+| `SetupSlider` | 예산 슬라이더의 정수 범위와 콜백을 설정한다. | `Slider s` | — |
+| `SetupFinanceStepSlider` | 재정 규모 슬라이더의 입력 조건을 설정한다. | — | — |
+| `OnDestroy` | 재정 화면의 날짜 갱신 연결을 해제한다. | — | — |
+| `UpdateFinanceUI` | 팝업에 보이는 재정 수치와 정책 값을 갱신한다. | — | — |
+| `OpenFinanceUI` | 플레이어 국가를 대상으로 재정 팝업을 연다. | `Nation nation` | — |
+| `OpenFinanceUI` | 지정 국가를 대상으로 재정 팝업을 연다. | — | — |
+| `InitFinanceView` | 플레이어 국가의 값으로 재정 화면을 구성한다. | — | — |
+| `InitFinanceView` | 지정 국가의 값으로 재정 화면을 구성한다. | `bool reloadSliders` | — |
+| `RefreshFinanceTexts` | 국가 재정과 물가 텍스트를 갱신한다. | — | — |
+| `RefreshFinanceStepText` | 재정 규모 입력에 대응하는 금액 표시를 갱신한다. | — | — |
+| `LoadBudgetSliders` | 현재 국가 정책에 맞춰 예산 슬라이더를 설정한다. | — | — |
+| `GetPolicyPercentagesOrDefault` | 정책 배분액을 비중으로 바꾸고 기본값을 처리한다. | `GovernmentBudget budget` | `float[]` |
+| `TryHasValidSliderTotal` | 현재 비중 배열의 유효 범위와 합계를 확인한다. | — | `bool` |
+| `OnSliderChanged` | 예산 슬라이더 변경을 정규화하고 표시와 정책에 반영한다. | `Slider changedSlider` | — |
+| `NormalizeBudgetSliders` | 선택한 값과 총합 조건에 맞춰 예산 비중을 조정한다. | `Slider changedSlider` | — |
+| `GetBudgetSliders` | 예산 항목 슬라이더 목록을 반환한다. | — | `Slider[]` |
+| `GetBudgetSliderValues` | 예산 항목의 현재 비중을 배열로 읽는다. | `Slider[] sliders` | `float[]` |
+| `ApplyBudgetSliderValues` | 지정한 비중을 슬라이더에 반영한다. | `Slider[] sliders`, `float[] values` | — |
+| `SaveBudgetSliderValues` | 현재 비중을 슬라이더 조정의 기준으로 기록한다. | — | — |
+| `AllocateBoundedPercentages` | 가중치와 상한을 적용해 정수 비중을 할당한다. | `float[] currentValues`, `IReadOnlyList<int> targetIndices`, `float targetTotal` | `float[]` |
+| `GetTotalWeight` | 예산 할당에 쓸 가중치의 합계를 구한다. | `float[] values`, `IReadOnlyList<int> indices` | `float` |
+| `GetWeight` | 지정된 위치의 유효한 가중치를 읽는다. | `float value` | `float` |
+| `RefreshPctLabels` | 현재 비중을 각 예산 항목의 라벨에 표시한다. | — | — |
+| `ApplyPolicyFromSliders` | 슬라이더의 비중을 금액으로 환산해 정책에 적용한다. | — | — |
+| `PctToAmount` | 총 예산과 정수 비중을 금액으로 변환한다. | `float pct`, `long total` | `long` |
+| `GetWeeklyFinanceBudget` | 재정 화면에서 적용할 주간 총 예산을 구한다. | — | `long` |
+| `ChangeSubUI` | 선택한 재정 하위 화면을 표시한다. | `int index` | — |
+| `CloseFinanceUI` | 재정 팝업을 닫는다. | — | — |
 
-권장 구조:
+### BudgetUI
 
-```text
-FinanceSelectSection
-└─ NewBudgetArea
-   ├─ Text
-   ├─ Slider
-   │  ├─ Background
-   │  ├─ Fill
-   │  └─ ForeGround
-   └─ PercentText
-```
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Start` | 슬라이더·버튼·날짜 갱신 이벤트를 연결한다. | — | — |
+| `OnDestroy` | 예산 UI의 날짜 갱신 이벤트를 해제한다. | — | — |
+| `Open` | 예산 화면을 열어 현재 값을 읽는다. | — | — |
+| `Close` | 예산 화면을 닫는다. | — | — |
+| `RefreshIfOpen` | 예산 화면이 열려 있을 때 표시를 갱신한다. | — | — |
+| `Refresh` | 국가 예산과 물가 상태로 슬라이더와 라벨을 갱신한다. | — | — |
+| `RefreshTotal` | 슬라이더 설정을 합산하고 확인 가능 여부를 갱신한다. | — | — |
+| `OnConfirm` | 설정값을 국가의 예산 정책에 적용한다. | — | — |
+| `BindSlider` | 슬라이더 변경 콜백을 연결한다. | `Slider slider`, `TMP_InputField input`, `TMP_Text preview`, `string label` | — |
+| `SetSliderMax` | 슬라이더가 표시할 최대값을 설정한다. | `Slider slider`, `long max` | — |
+| `ResetSliders` | 예산 슬라이더의 값을 초기화한다. | — | — |
+| `SetSliderValue` | 슬라이더 값과 관련 라벨을 갱신한다. | `Slider slider`, `TMP_InputField input`, `long value` | — |
+| `GetSliderValue` | 슬라이더의 현재 값을 정수로 읽는다. | `Slider slider` | `long` |
+| `Set` | 텍스트 참조가 있으면 지정한 내용을 표시한다. | `TMP_Text label`, `string text` | — |
+| `InflationColor` | 인플레이션 값에 해당하는 색을 고른다. | `float rate` | `Color` |
 
-### G. 화면 전체형 UI 만들기
+### IndustrySubsidyPanel
 
-사용 예: `ResearchUI`, `DiplomacyUI`
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Awake` | 지원금 패널의 시작 상태를 설정한다. | — | — |
+| `Open` | 지정한 재정 화면과 국가 정책에 맞춰 지원금 패널을 연다. | `Nation nation` | — |
+| `Close` | 지원금 패널을 닫는다. | — | — |
+| `OnRowAmountChanged` | 입력을 읽어 산업 지원금과 합계를 갱신한다. | — | — |
+| `Refresh` | 현재 정책에서 입력 행과 합계를 새로 읽는다. | — | — |
+| `RebuildRows` | 산업 유형별 지원금 입력 행을 생성한다. | — | — |
+| `RefreshTotalDisplay` | 전체 산업 지원금의 합계를 표시한다. | — | — |
 
-1. `Canvas > FullUI` 아래에 루트 패널을 만든다.
-2. 팝업보다 큰 기준 크기를 사용하고 중앙 배치한다.
-3. 제목, 좌우 리스트, 상세 패널, 확인/취소 버튼을 분리한다.
-4. 일반 팝업과 동시에 열리지 않게 [[UI 시스템]]의 `UIManager`와 연동하거나 별도 전체 화면 UI 관리자를 둔다.
-5. `ResearchUI`처럼 씬 구조만 먼저 만들 경우에도 최소한 열기/닫기/선택 상태 초기화 메서드는 준비해두는 편이 좋다.
+### IndustrySubsidyRow
 
-## 3. 개선점
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Setup` | 산업 이름, 지원액과 편집 콜백을 설정한다. | `string typeName`, `float avgSaturation`, `long totalGain`, `long currentAmount`, `IndustrySubsidyPanel panel` | — |
+| `GetAmount` | 입력 문자열을 지원금 금액으로 해석한다. | — | `long` |
 
-### 구조 개선
+### OpenIndustrySubsidyButton
 
-- `PopupUI`와 `FullUI`의 열기/닫기 방식이 섞여 있으므로 `BasePopupUI` 또는 `UIPanelController` 같은 공통 기반 클래스를 만들면 중복이 줄어든다.
-- `uiPanel`이 대부분 자기 자신을 가리키므로, 필드가 비어 있으면 `gameObject`를 자동 사용하도록 하면 Inspector 연결 실수를 줄일 수 있다.
-- `ChangeSubUI(int index)` 패턴이 여러 스크립트에 반복된다. 공통 탭 컨트롤러로 분리하면 탭 추가/순서 변경이 쉬워진다.
-- 닫기 버튼은 각 UI별 `Close...UI()`와 `UIManager.ClosePopUp()` 중 하나로 규칙을 통일하는 편이 좋다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Start` | 버튼 클릭을 패널 열기에 연결한다. | — | — |
+| `OpenPanel` | 재정 화면에서 산업 지원금 패널을 연다. | — | — |
 
-### 리스트 성능 개선
+### ResearchUI
 
-- `InitProvinceList()`, `InitRegimentList()`, `InitBuildList()`는 매번 모든 자식을 삭제하고 다시 만든다. [[Province]], [[Regiment]], 상품 항목 수가 늘어나면 GC와 프레임 드랍이 생길 수 있다.
-- `BuildProvinceUI.UpdateBuildProvinceList()`처럼 기존 항목을 재사용하는 방식으로 다른 리스트도 바꾸면 좋다.
-- 자주 갱신되는 목록은 오브젝트 풀링을 적용하면 안정적이다.
-
-### Inspector 안정성 개선
-
-- 동적 리스트 필드는 이름이 제각각이다. `BuildListParent`, `MarketListParent`, `provinceListParent` 등을 `contentParent` 또는 `xxxContent` 규칙으로 맞추면 유지보수가 쉽다.
-- `realEstateSlide`는 다른 필드와 맞춰 `realEstateSlider`로 이름을 고치는 것이 좋다.
-- `MarketUI.InitMarketList()`가 TODO 상태이고 `MarketItemPrefab`도 현재 씬에서 프리팹 연결이 확인되지 않는다. [[Market]] 목록용 프리팹을 정하고 Inspector 연결까지 완료해야 한다.
-- `ResearchUI.cs`가 비어 있어 `FullUI > ResearchUI`의 씬 구성과 실제 동작 사이에 차이가 있다.
-
-### UI/UX 개선
-
-- 일반 팝업들은 대체로 `650 x 800` 크기와 좌측 배치가 반복된다. 공통 패널 프리셋을 프리팹화하면 화면 톤을 맞추기 쉽다.
-- `TopUI` 텍스트가 날짜 이벤트에서만 갱신되므로, 씬 시작 직후 첫 이벤트 전까지 값이 비어 있거나 오래된 값일 수 있다. `Start()`에서 한 번 즉시 갱신하는 편이 좋다.
-- 탭 버튼의 선택 상태가 시각적으로 드러나는지 확인이 필요하다. 현재 구조만 보면 활성 탭 강조용 오브젝트나 색상 변경 로직은 뚜렷하지 않다.
-- 스크롤뷰가 많은데 빈 리스트일 때 안내 텍스트가 없다. `No items` 상태를 두면 디버깅과 UX 모두 좋아진다.
-
-### 코드 품질 개선
-
-- 여러 UI 스크립트에 Singleton 코드가 반복된다. 공통 베이스나 간단한 유틸로 줄일 수 있다.
-- [[GameManager]]의 `GameManager.Instance.dayUIEvent` 구독은 대부분 `OnDestroy()`에서 해제하고 있어 좋다. 다만 `GameManager.Instance` 접근 전에 null 체크가 필요한 곳이 일부 있다.
-- 주석 인코딩이 깨진 파일이 많다. UTF-8로 복구하거나 한글 주석을 새로 정리하면 이후 협업 시 이해 비용이 크게 줄어든다.
-- `UpdateMarketUI()`는 `currentNation` 체크 없이 `InitMarketList()`를 호출한다. 현재 메서드가 비어 있어 문제는 작지만, 구현이 추가되면 null 접근 위험이 생길 수 있다.
-
-### 추천 리팩터링 순서
-
-1. `UIManager`의 팝업 열기/닫기 규칙을 정리한다.
-2. `TabbedPanelController`를 만들어 `subUIs` 전환 중복을 제거한다.
-3. `ScrollListBinder<T>` 또는 각 UI별 재사용 리스트 패턴을 만든다.
-4. 반복 패널인 제목/닫기/배경/스크롤뷰를 프리팹화한다.
-5. `MarketUI`, `ResearchUI`, `DiplomacyUI`처럼 씬 구성은 있으나 동작이 부족한 UI부터 기능을 연결한다.
+| 함수 | 개요 | 입력 | 출력 |
+| --- | --- | --- | --- |
+| `Start` | 현재 초기 연구 화면 로직은 비어 있다. | — | — |
+| `Update` | 현재 프레임별 연구 화면 로직은 비어 있다. | — | — |
